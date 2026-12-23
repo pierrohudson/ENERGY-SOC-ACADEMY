@@ -37,7 +37,7 @@ jobs:
         run: npm run typecheck
 
       - name: Run unit tests
-        run: npm test
+        run: npm run test:unit
 
       - name: Run Firestore Security Rules tests in the Emulator
         run: |

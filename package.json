@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --pretty",
     "test": "vitest run",
+    "test:unit": "vitest run --config vitest.unit.config.ts",
     "test:security": "vitest run --config vitest.security.config.ts",
     "test:security:ci": "vitest run --config vitest.security.config.ts --reporter=json --outputFile=security-test-results.json",
     "test:watch": "vitest"
