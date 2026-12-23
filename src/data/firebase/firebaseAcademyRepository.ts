@@ -502,14 +502,20 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     const activity = state.activities.find((item) => item.id === activityId && item.published)
     if (!activity) throw new Error('Esta atividade não está disponível para o aluno.')
     const previous = state.submissions.filter((item) => item.activityId === activityId)
-    if (previous.some((item) => item.status === 'draft')) return state
+    const existingDraft = previous.find((item) => item.status === 'draft')
+    if (existingDraft) {
+      await this.ensureActivityVersionAccess(
+        activityId,
+        `v${existingDraft.snapshot.version}`,
+        existingDraft.id,
+      )
+      return this.load()
+    }
     if (previous.length > 0) throw new Error('Uma nova tentativa exige revisão solicitada pelo instrutor.')
     const { firestore } = getFirebaseClient()
     const versionId = `v${activity.version}`
     const submissionRef = doc(firestore, 'students', studentId, 'submissions', submissionDocumentId(activityId, 1))
-    const accessRef = doc(firestore, 'students', studentId, 'activityAccess', `${activityId}__${versionId}`)
-    const batch = writeBatch(firestore)
-    batch.set(submissionRef, {
+    await setDoc(submissionRef, {
       studentId,
       activityId,
       versionId,
@@ -523,13 +529,7 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
       updatedAt: serverTimestamp(),
       submittedAt: null,
     })
-    batch.set(accessRef, {
-      activityId,
-      versionId,
-      sourceSubmissionId: submissionRef.id,
-      createdAt: serverTimestamp(),
-    })
-    await batch.commit()
+    await this.ensureActivityVersionAccess(activityId, versionId, submissionRef.id)
     return this.load()
   }
 

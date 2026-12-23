@@ -150,7 +150,6 @@ service cloud.firestore {
     }
 
     function validActivityAccess(studentId, accessId, data) {
-      let sourcePath = /databases/$(database)/documents/students/$(studentId)/submissions/$(data.sourceSubmissionId);
       return data.keys().hasAll(['activityId', 'versionId', 'sourceSubmissionId', 'createdAt'])
         && data.keys().hasOnly(['activityId', 'versionId', 'sourceSubmissionId', 'createdAt'])
         && data.activityId is string
@@ -160,10 +159,10 @@ service cloud.firestore {
         && accessId == data.activityId + '__' + data.versionId
         && data.sourceSubmissionId is string
         && data.sourceSubmissionId.matches('^[A-Za-z0-9-]+__[1-9][0-9]{0,5}$')
-        && existsAfter(sourcePath)
-        && getAfter(sourcePath).data.studentId == studentId
-        && getAfter(sourcePath).data.activityId == data.activityId
-        && getAfter(sourcePath).data.versionId == data.versionId
+        && exists(/databases/$(database)/documents/students/$(studentId)/submissions/$(data.sourceSubmissionId))
+        && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(data.sourceSubmissionId)).data.studentId == studentId
+        && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(data.sourceSubmissionId)).data.activityId == data.activityId
+        && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(data.sourceSubmissionId)).data.versionId == data.versionId
         && publishedActivityVersionExists(data.activityId, data.versionId)
         && data.createdAt == request.time;
     }

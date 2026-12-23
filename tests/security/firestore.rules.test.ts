@@ -48,9 +48,7 @@ suite('Firestore Security Rules', () => {
     const studentDb = environment.authenticatedContext(STUDENT_B).firestore()
     const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
     const oldDraft = doc(studentDb, 'students', STUDENT_B, 'submissions', 'demo-activity-a__1')
-    const batch = writeBatch(studentDb)
-
-    batch.set(oldDraft, {
+    await assertSucceeds(setDoc(oldDraft, {
       studentId: STUDENT_B,
       activityId: 'demo-activity-a',
       versionId: 'v1',
@@ -61,14 +59,13 @@ suite('Firestore Security Rules', () => {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
       submittedAt: null,
-    })
-    batch.set(doc(studentDb, 'students', STUDENT_B, 'activityAccess', 'demo-activity-a__v1'), {
+    }))
+    await assertSucceeds(setDoc(doc(studentDb, 'students', STUDENT_B, 'activityAccess', 'demo-activity-a__v1'), {
       activityId: 'demo-activity-a',
       versionId: 'v1',
       sourceSubmissionId: oldDraft.id,
       createdAt: serverTimestamp(),
-    })
-    await assertSucceeds(batch.commit())
+    }))
     await assertSucceeds(updateDoc(doc(adminDb, 'activities', 'demo-activity-a'), {
       currentVersion: 'v2',
       updatedAt: serverTimestamp(),
@@ -252,6 +249,7 @@ suite('Firestore Security Rules', () => {
 
   it("does not let a student claim another student's historical activity access", async () => {
     const db = environment.authenticatedContext(STUDENT_C).firestore()
+    const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
     await assertFails(setDoc(doc(
       db,
       'students',
@@ -263,6 +261,10 @@ suite('Firestore Security Rules', () => {
       versionId: 'v1',
       sourceSubmissionId: 'demo-activity-a__1',
       createdAt: serverTimestamp(),
+    }))
+    await assertSucceeds(updateDoc(doc(adminDb, 'activities', 'demo-activity-a'), {
+      currentVersion: 'v2',
+      updatedAt: serverTimestamp(),
     }))
     await assertFails(getDoc(doc(db, 'activities', 'demo-activity-a', 'versions', 'v1')))
   })
@@ -652,7 +654,7 @@ suite('Firestore Security Rules', () => {
   it('requires an evaluated revision request before linking a new immutable attempt', async () => {
     const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
     const studentDb = environment.authenticatedContext(STUDENT_A).firestore()
-    const originalRef = doc(studentDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1')
+    const originalRef = doc(adminDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1')
     const evaluationRef = doc(adminDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1', 'evaluation', 'final')
     const answerRef = doc(evaluationRef, 'answers', 'demo-question-1')
     const batch = writeBatch(adminDb)
