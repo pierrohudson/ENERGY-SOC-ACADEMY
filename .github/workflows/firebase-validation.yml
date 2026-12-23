@@ -2,6 +2,12 @@ name: Firebase and Pages validation
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the validated build to GitHub Pages
+        type: boolean
+        required: true
+        default: false
   push:
     branches:
       - pierrohudson-energy-soc-academy-firebase-fase-4
@@ -69,12 +75,37 @@ jobs:
       - name: Select a complete Firebase build configuration
         id: firebase-config
         env:
+          PUBLISH_REQUESTED: ${{ inputs.publish }}
           ACTIONS_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           ACTIONS_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
           ACTIONS_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           ACTIONS_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
         run: |
-          if [[ -n "$ACTIONS_FIREBASE_API_KEY" \
+          if [[ "$PUBLISH_REQUESTED" == "true" ]]; then
+            if [[ "$GITHUB_REF" != "refs/heads/pierrohudson-energy-soc-academy-firebase-fase-5" ]]; then
+              echo "::error::Pages publication is permitted only from the Fase 5 branch."
+              exit 1
+            fi
+            if [[ -z "$ACTIONS_FIREBASE_API_KEY" \
+              || -z "$ACTIONS_FIREBASE_AUTH_DOMAIN" \
+              || -z "$ACTIONS_FIREBASE_PROJECT_ID" \
+              || -z "$ACTIONS_FIREBASE_APP_ID" ]]; then
+              echo "::error::Pages publication requires all four VITE_FIREBASE_* Actions Variables."
+              exit 1
+            fi
+            if [[ "$ACTIONS_FIREBASE_API_KEY" == "fake-api-key" \
+              || "$ACTIONS_FIREBASE_API_KEY" == *"build-validation"* \
+              || "$ACTIONS_FIREBASE_AUTH_DOMAIN" == "localhost" \
+              || "$ACTIONS_FIREBASE_AUTH_DOMAIN" == *.invalid \
+              || "$ACTIONS_FIREBASE_PROJECT_ID" == demo-* \
+              || "$ACTIONS_FIREBASE_PROJECT_ID" == "build-validation-only" \
+              || "$ACTIONS_FIREBASE_APP_ID" == "demo-app-id" \
+              || "$ACTIONS_FIREBASE_APP_ID" == *"buildvalidation"* ]]; then
+              echo "::error::Pages publication refuses known placeholder or Emulator Firebase configuration."
+              exit 1
+            fi
+            echo "use_placeholders=false" >> "$GITHUB_OUTPUT"
+          elif [[ -n "$ACTIONS_FIREBASE_API_KEY" \
             && -n "$ACTIONS_FIREBASE_AUTH_DOMAIN" \
             && -n "$ACTIONS_FIREBASE_PROJECT_ID" \
             && -n "$ACTIONS_FIREBASE_APP_ID" ]]; then
@@ -96,4 +127,27 @@ jobs:
       - name: Verify the production bundle and Pages paths
         run: node scripts/assert-pages-build.mjs
 
-      # Deliberately no Pages deployment job: publication requires separate approval.
+      - name: Upload validated Pages artifact
+        if: github.event_name == 'workflow_dispatch' && inputs.publish == true
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/pierrohudson-energy-soc-academy-firebase-fase-5'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy validated artifact
+        id: deployment
+        uses: actions/deploy-pages@v4

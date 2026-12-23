@@ -5,7 +5,8 @@
 - Produção inicia no portal Firebase e mantém a demonstração local como entrada do modo de desenvolvimento; validação de bundle impede inclusão de fixtures/gabaritos demo, UID administrativo e credenciais de teste.
 - GitHub Actions valida typecheck, suites unitária, Security Rules e integração nos Emulators sem skips, e build sob `/ENERGY-SOC-ACADEMY/`, incluindo assets e workers Monaco.
 - Documentados os nomes das Actions Variables, perfil administrativo esperado, conteúdo de Rules mantido em `firestore.rules`, domínio autorizado e roteiro de verificação com contas fictícias.
-- A workflow não implanta no Pages, não publica Rules, não altera dados remotos e não usa credenciais reais. Valores fictícios só podem validar builds quando Actions Variables ainda não estão configuradas.
+- Publicação Pages preparada somente por disparo manual `workflow_dispatch` com `publish=true` na branch Fase 5, após validação e configuração Firebase completa, via environment `github-pages`. Push e o padrão `publish=false` apenas validam; Rules não são publicadas.
+- Documentados a seleção de GitHub Actions em Pages, proteção do environment com revisores e restrições de branch, e o fluxo de publicação manual. A implementação não executou deploy, não publicou Rules nem alterou dados remotos.
 
 ## 0.4.0 — Fase 4 Firebase
 

@@ -1,6 +1,6 @@
 # Fase 5 — Configuração e validação do GitHub Pages
 
-Este procedimento prepara a publicação, mas não publica Rules nem executa deploy. O workflow `.github/workflows/firebase-validation.yml` valida o código e o build somente. Não habilite Blaze: a aplicação e a validação devem permanecer no plano gratuito Spark.
+O workflow `.github/workflows/firebase-validation.yml` valida em todo push, sem publicar. A publicação existe somente no `workflow_dispatch` manual quando `publish` é marcado; o padrão é `false`. O job de deploy só inicia após o job de validação passar e somente a partir da branch Fase 5. Não habilite Blaze: a aplicação e a validação devem permanecer no plano gratuito Spark.
 
 ## 1. Actions Variables do GitHub
 
@@ -15,9 +15,20 @@ No repositório, abra **Settings → Secrets and variables → Actions → Varia
 
 Esses campos são configuração pública do SDK Web, não senha ou credencial administrativa; use **Variables**, não **Secrets**. Nunca adicione senha de usuário, chave privada, service account, token ou Admin SDK ao repositório ou ao bundle. Não configurar `VITE_FIREBASE_USE_EMULATORS=true` para produção.
 
-O workflow usa as Actions Variables quando definidas. Se alguma estiver ausente, usa um placeholder explicitamente fictício apenas para validar typecheck e build; esse build não representa uma configuração implantável. O workflow não publica o bundle e não tem etapa de deploy.
+O workflow usa as Actions Variables quando definidas. Para uma validação sem publicação, se alguma estiver ausente, usa um placeholder explicitamente fictício apenas para validar typecheck e build; esse build não representa uma configuração implantável. Uma execução pedida com `publish=true` falha antes do build/publicação se faltar qualquer variável ou se detectar valores conhecidos de Emulator/placeholder. Não use esses placeholders para publicação.
 
-## 2. Perfil do administrador no Firestore
+## 2. Configuração de publicação do GitHub Pages
+
+Antes de qualquer publicação aprovada:
+
+1. Abra **Settings → Pages** e selecione **GitHub Actions** como Build and deployment source. Isso apenas configura o método; não inicia deploy por si só.
+2. Em **Settings → Environments**, crie/abra o ambiente `github-pages`. Configure required reviewers (preferencialmente um responsável diferente de quem iniciou) e restrinja as branches de deployment a `pierrohudson-energy-soc-academy-firebase-fase-5`, quando os controles estiverem disponíveis no plano/repositório. O job declara esse environment para que as regras configuradas sejam aplicadas.
+3. Se a proteção de reviewers não estiver disponível, não trate o checkbox `publish` como revisão independente: mantenha-o `false` até que a publicação tenha aprovação explícita pelos responsáveis.
+4. Verifique que as quatro Actions Variables contêm valores do projeto Firebase de destino, não os placeholders de validação.
+
+Pushes na branch Fase 4 ou Fase 5 só executam validação. Para publicar após autorização, um operador inicia manualmente **Actions → Firebase and Pages validation → Run workflow**, escolhe a branch Fase 5 e marca `publish`. Deixe `publish` desmarcado para uma execução de validação normal. A publicação requer as quatro variáveis, passa por todo o job `validate`, carrega `dist` como artefato Pages e então aguarda as regras do environment antes de executar `deploy-pages`. Em push, em `publish=false`, em outra branch ou após falha de validação, não há upload do artefato Pages nem job de deploy executável.
+
+## 3. Perfil do administrador no Firestore
 
 Crie primeiro a conta de administrador manualmente em **Firebase Console → Authentication**, com e-mail de teste controlado pelo responsável. A UID dessa conta precisa ser exatamente `TiWLittc21VFqIHYUp2Qjm7juwz2`, porque esse é o UID autorizado no arquivo de Rules abaixo. Não coloque e-mail ou senha no código.
 
@@ -37,13 +48,13 @@ Campos:
 
 O UID é um identificador de autorização, não uma senha. A Rules também exige que o perfil exista e permaneça ativo. Não conceda o perfil admin a contas de teste de aluno.
 
-## 3. Firestore Security Rules
+## 4. Firestore Security Rules
 
 O conteúdo definitivo recomendado é o arquivo [`firestore.rules`](../firestore.rules) nesta mesma revisão. Para publicação manual, copie o arquivo inteiro sem alterações para **Firebase Console → Firestore Database → Rules**, revise o diff no Console e só então publique mediante aprovação explícita. O workflow não faz deploy de Rules. Antes da publicação, valide novamente a Rules no Firestore Emulator via GitHub Actions.
 
 Não use dados reais para as validações. Os testes automatizados substituem o UID administrativo por `demo-admin-emulator` somente dentro do Emulator.
 
-## 4. Domínio autorizado no Firebase Auth
+## 5. Domínio autorizado no Firebase Auth
 
 Em **Firebase Console → Authentication → Settings → Authorized domains**, adicione:
 
@@ -51,7 +62,7 @@ Em **Firebase Console → Authentication → Settings → Authorized domains**, 
 
 O host é autorizado sem protocolo, caminho ou barra final. O caminho da aplicação será `/ENERGY-SOC-ACADEMY/`; ele não faz parte da lista de domínios autorizados. Não adicione domínios desconhecidos.
 
-## 5. Roteiro de validação após publicação autorizada
+## 6. Roteiro de validação após publicação autorizada
 
 Use somente contas e dados inventados, sem logs de clientes. Crie manualmente no Firebase Auth uma conta admin compatível com a UID fixa acima e uma conta separada de aluno. Para o aluno, crie `profiles/{uid}` pelo Console com `displayName` string, `role: "student"`, `active: true` e `createdAt`/`updatedAt` timestamps.
 

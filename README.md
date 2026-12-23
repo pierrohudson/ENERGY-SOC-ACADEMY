@@ -51,14 +51,14 @@ npm run build
 
 ### GitHub Actions
 
-`.github/workflows/firebase-validation.yml` roda em push nas branches Fase 4 e Fase 5 ou por `workflow_dispatch`: typecheck, unit tests, Security Rules no Firestore Emulator, integração Auth + Firestore Emulator (credenciais fictícias e somente `demo-energy-soc-academy`), verificações de zero skips, build Firebase de produção e checagem de assets/Monaco sob `/ENERGY-SOC-ACADEMY/`. Usa Node 24, Temurin JDK 25 e Firebase CLI `16.0.1`, sem secrets nem login Firebase. Se Actions Variables ainda não estiverem configuradas, o build usa valores fictícios de validação, não publicáveis. Não há job de deploy, upload para Pages ou publicação automática de Rules.
+`.github/workflows/firebase-validation.yml` roda em push nas branches Fase 4 e Fase 5 ou por `workflow_dispatch`: typecheck, unit tests, Security Rules no Firestore Emulator, integração Auth + Firestore Emulator (credenciais fictícias e somente `demo-energy-soc-academy`), verificações de zero skips, build Firebase de produção e checagem de assets/Monaco sob `/ENERGY-SOC-ACADEMY/`. Usa Node 24, Temurin JDK 25 e Firebase CLI `16.0.1`, sem secrets nem login Firebase. Se Actions Variables ainda não estiverem configuradas, a validação usa valores fictícios não publicáveis. Push nunca publica. O deploy Pages só é elegível em disparo manual na branch Fase 5 com `publish=true`, após validação e com as quatro variáveis reais; por padrão `publish=false`. A Rules nunca é publicada pelo workflow.
 
 ### Fase 5: preparação do GitHub Pages
 
 - Builds de produção iniciam diretamente no portal Firebase; a demonstração local continua como entrada exclusiva de desenvolvimento. O bundle é verificado para confirmar que não leva fixtures/gabaritos da demo nem o UID administrativo.
-- Configure as quatro `VITE_FIREBASE_*` em **Settings → Secrets and variables → Actions → Variables** seguindo [`docs/publicacao-fase-5.md`](docs/publicacao-fase-5.md). Não use Secrets para configuração pública do Firebase Web e nunca inclua senha ou chave de servidor.
+- Configure as quatro `VITE_FIREBASE_*` em **Settings → Secrets and variables → Actions → Variables** e proteja o environment `github-pages` seguindo [`docs/publicacao-fase-5.md`](docs/publicacao-fase-5.md). Não use Secrets para configuração pública do Firebase Web e nunca inclua senha ou chave de servidor.
 - O guia contém o perfil administrativo esperado e orienta copiar integralmente [`firestore.rules`](firestore.rules) ao Firebase Console. Nenhum valor remoto foi configurado, nenhuma Rules foi publicada e nenhuma conta/dado remoto foi alterado.
-- Antes da publicação, adicione `pierrohudson.github.io` aos domínios autorizados do Firebase Auth e valide com contas fictícias de administrador e aluno. Permanecer no plano Spark; a Fase 5 não executa deploy nem merge.
+- Antes da publicação, selecione GitHub Actions em Pages, adicione `pierrohudson.github.io` aos domínios autorizados do Firebase Auth e valide com contas fictícias de administrador e aluno. Permanecer no plano Spark; nenhum deploy é iniciado sem disparo manual e aprovação.
 
 ## Limites de segurança do modo local
 
