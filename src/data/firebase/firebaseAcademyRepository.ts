@@ -715,7 +715,6 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
         activityId,
         versionId,
         sourceSubmissionId,
-        createdAt: serverTimestamp(),
       })
     })
   }

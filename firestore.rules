@@ -150,8 +150,8 @@ service cloud.firestore {
     }
 
     function validActivityAccess(studentId, accessId, data) {
-      return data.keys().hasAll(['activityId', 'versionId', 'sourceSubmissionId', 'createdAt'])
-        && data.keys().hasOnly(['activityId', 'versionId', 'sourceSubmissionId', 'createdAt'])
+      return data.keys().hasAll(['activityId', 'versionId', 'sourceSubmissionId'])
+        && data.keys().hasOnly(['activityId', 'versionId', 'sourceSubmissionId'])
         && data.activityId is string
         && data.activityId.matches('^[A-Za-z0-9-]+$')
         && data.versionId is string
@@ -164,7 +164,6 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(data.sourceSubmissionId)).data.activityId == data.activityId
         && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(data.sourceSubmissionId)).data.versionId == data.versionId
         && publishedActivityVersionExists(data.activityId, data.versionId)
-        && data.createdAt == request.time;
     }
 
     function validAnswers(answers, questionIds, isSubmitted) {

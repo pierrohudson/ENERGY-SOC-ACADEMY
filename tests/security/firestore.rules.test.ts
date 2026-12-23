@@ -65,7 +65,6 @@ suite('Firestore Security Rules', () => {
       activityId: 'demo-activity-a',
       versionId: 'v1',
       sourceSubmissionId: oldDraft.id,
-      createdAt: serverTimestamp(),
     }))
     console.info('historical test: marker created')
     await assertSucceeds(updateDoc(doc(adminDb, 'activities', 'demo-activity-a'), {
@@ -233,7 +232,6 @@ suite('Firestore Security Rules', () => {
           activityId: 'demo-activity-a',
           versionId: 'v1',
           sourceSubmissionId: 'demo-activity-a__1',
-          createdAt: FIXED_DATE,
         }),
       ])
     })
@@ -270,7 +268,6 @@ suite('Firestore Security Rules', () => {
       activityId: 'demo-activity-a',
       versionId: 'v1',
       sourceSubmissionId: 'demo-activity-a__1',
-      createdAt: serverTimestamp(),
     }))
     await assertSucceeds(updateDoc(doc(adminDb, 'activities', 'demo-activity-a'), {
       currentVersion: 'v2',
