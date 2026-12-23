@@ -123,7 +123,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
     setError(null)
     try {
       if (session) await signOutCurrentUser()
-      if (returnToDemo) onLeave()
+      if (returnToDemo && onLeave) onLeave()
     } catch (logoutError) {
       setError(logoutError instanceof Error ? logoutError.message : 'Não foi possível encerrar a sessão.')
     } finally {
