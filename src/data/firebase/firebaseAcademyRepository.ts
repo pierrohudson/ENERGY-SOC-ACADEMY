@@ -24,6 +24,7 @@ import type {
   AnswerEvaluation,
   Evaluation,
   LearningModule,
+  Profile,
   Submission,
 } from '../../types/domain'
 import type { AcademyOperations, AcademyRepository } from '../repositories/academyRepository'
@@ -401,7 +402,7 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     return moduleId ? activities.filter((activity) => activity.moduleId === moduleId) : activities
   }
 
-  async getProfile(profileId: string) {
+  async getProfile(profileId: string): Promise<Profile | null> {
     const { firestore } = getFirebaseClient()
     const snapshot = await getDoc(doc(firestore, 'profiles', profileId))
     if (!snapshot.exists()) return null
@@ -585,15 +586,19 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
       throw new Error('Responda todas as perguntas antes de enviar.')
     }
     const { firestore } = getFirebaseClient()
-    const fields: Record<string, unknown> = {
-      answers,
-      updatedAt: serverTimestamp(),
-    }
     if (submit) {
-      fields.status = 'submitted'
-      fields.submittedAt = serverTimestamp()
+      await updateDoc(doc(firestore, 'students', studentId, 'submissions', submissionId), {
+        answers,
+        status: 'submitted',
+        submittedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    } else {
+      await updateDoc(doc(firestore, 'students', studentId, 'submissions', submissionId), {
+        answers,
+        updatedAt: serverTimestamp(),
+      })
     }
-    await updateDoc(doc(firestore, 'students', studentId, 'submissions', submissionId), fields)
     return this.load()
   }
 

@@ -28,6 +28,7 @@ import type { AcademyOperations } from '../../data/repositories/academyRepositor
 import {
   createDraft,
   evaluateSubmission,
+  loadAcademyState,
   requestRevision,
   saveActivity,
   saveDraftAnswer,
