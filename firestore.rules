@@ -1,0 +1,251 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && request.auth.uid == 'TiWLittc21VFqIHYUp2Qjm7juwz2'
+        && exists(/databases/$(database)/documents/profiles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin'
+        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.active == true;
+    }
+
+    function hasActiveStudentProfile(uid) {
+      return signedIn()
+        && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/profiles/$(uid))
+        && get(/databases/$(database)/documents/profiles/$(uid)).data.role == 'student'
+        && get(/databases/$(database)/documents/profiles/$(uid)).data.active == true;
+    }
+
+    function validStudentProfile(uid, data) {
+      return uid != 'TiWLittc21VFqIHYUp2Qjm7juwz2'
+        && data.keys().hasAll(['displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.displayName is string
+        && data.displayName.size() > 0
+        && data.displayName.size() <= 120
+        && data.role == 'student'
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function validModule(data) {
+      return data.keys().hasAll(['title', 'description', 'position', 'published', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'description', 'position', 'published', 'updatedAt'])
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && data.description is string
+        && data.description.size() <= 2000
+        && data.position is int
+        && data.position >= 0
+        && data.published is bool
+        && data.updatedAt == request.time;
+    }
+
+    function validActivity(data) {
+      return data.keys().hasAll([
+          'moduleId', 'title', 'description', 'published', 'currentVersion', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'moduleId', 'title', 'description', 'published', 'currentVersion', 'updatedAt'
+        ])
+        && data.moduleId is string
+        && data.moduleId.matches('^[A-Za-z0-9-]+$')
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && data.description is string
+        && data.description.size() <= 4000
+        && data.published is bool
+        && data.currentVersion is string
+        && data.currentVersion.matches('^v[1-9][0-9]*$')
+        && data.updatedAt == request.time;
+    }
+
+    function validActivityVersion(data) {
+      return data.keys().hasAll([
+          'moduleId', 'title', 'description', 'context', 'published',
+          'version', 'logs', 'questionPrompts', 'questionIds', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'moduleId', 'title', 'description', 'context', 'published',
+          'version', 'logs', 'questionPrompts', 'questionIds', 'createdAt'
+        ])
+        && data.moduleId is string
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && data.description is string
+        && data.description.size() <= 4000
+        && data.context is string
+        && data.context.size() <= 8000
+        && data.published == true
+        && data.version is int
+        && data.version > 0
+        && data.logs is list
+        && data.logs.size() <= 20
+        && data.questionPrompts is list
+        && data.questionPrompts.size() > 0
+        && data.questionPrompts.size() <= 20
+        && data.questionIds is list
+        && data.questionIds.size() == data.questionPrompts.size()
+        && data.createdAt is timestamp;
+    }
+
+    function publishedActivityVersionExists(activityId, versionId) {
+      return exists(/databases/$(database)/documents/activities/$(activityId))
+        && get(/databases/$(database)/documents/activities/$(activityId)).data.published == true
+        && exists(/databases/$(database)/documents/modules/$(get(/databases/$(database)/documents/activities/$(activityId)).data.moduleId))
+        && get(/databases/$(database)/documents/modules/$(get(/databases/$(database)/documents/activities/$(activityId)).data.moduleId)).data.published == true
+        && exists(/databases/$(database)/documents/activities/$(activityId)/versions/$(versionId))
+        && get(/databases/$(database)/documents/activities/$(activityId)/versions/$(versionId)).data.published == true
+        && get(/databases/$(database)/documents/activities/$(activityId)/versions/$(versionId)).data.moduleId == get(/databases/$(database)/documents/activities/$(activityId)).data.moduleId;
+    }
+
+    function currentPublishedActivityVersionExists(activityId, versionId) {
+      return exists(/databases/$(database)/documents/activities/$(activityId))
+        && get(/databases/$(database)/documents/activities/$(activityId)).data.currentVersion == versionId
+        && publishedActivityVersionExists(activityId, versionId);
+    }
+
+    function validAnswers(answers, questionIds, isSubmitted) {
+      return answers is map
+        && answers.keys().hasOnly(questionIds)
+        && answers.size() <= 20
+        && (!isSubmitted || answers.keys().hasAll(questionIds));
+    }
+
+    function validSubmission(studentId, activityId, submissionId, data) {
+      return data.keys().hasAll([
+          'studentId', 'activityId', 'versionId', 'attemptNumber',
+          'parentSubmissionId', 'status', 'answers', 'createdAt', 'updatedAt', 'submittedAt'
+        ])
+        && data.keys().hasOnly([
+          'studentId', 'activityId', 'versionId', 'attemptNumber',
+          'parentSubmissionId', 'status', 'answers', 'createdAt', 'updatedAt', 'submittedAt'
+        ])
+        && data.studentId == studentId
+        && data.activityId == activityId
+        && activityId.matches('^[A-Za-z0-9-]+$')
+        && data.attemptNumber is string
+        && data.attemptNumber.matches('^[1-9][0-9]{0,5}$')
+        && submissionId == activityId + '__' + data.attemptNumber
+        && data.versionId is string
+        && data.versionId.matches('^v[1-9][0-9]*$')
+        && data.parentSubmissionId == null
+        && data.status in ['draft', 'submitted']
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && (data.status == 'draft'
+          ? data.submittedAt == null
+          : data.submittedAt == request.time
+            && publishedActivityVersionExists(activityId, data.versionId)
+            && validAnswers(
+              data.answers,
+              get(/databases/$(database)/documents/activities/$(activityId)/versions/$(data.versionId)).data.questionIds,
+              true
+            ));
+    }
+
+    function validEvaluation(data) {
+      return data.keys().hasAll(['score', 'totalPoints', 'feedback', 'evaluatedAt'])
+        && data.keys().hasOnly(['score', 'totalPoints', 'feedback', 'evaluatedAt'])
+        && data.score is number
+        && data.score >= 0
+        && data.score <= 10
+        && data.totalPoints is number
+        && data.totalPoints > 0
+        && data.feedback is string
+        && data.feedback.size() <= 5000
+        && data.evaluatedAt == request.time;
+    }
+
+    match /profiles/{uid} {
+      allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && validStudentProfile(uid, request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        && resource.data.role == 'student'
+        && validStudentProfile(uid, request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
+    match /modules/{moduleId} {
+      allow read: if isAdmin()
+        || (hasActiveStudentProfile(request.auth.uid) && resource.data.published == true);
+      allow create: if isAdmin()
+        && validModule(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin() && validModule(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /activities/{activityId} {
+      allow read: if isAdmin()
+        || (hasActiveStudentProfile(request.auth.uid) && resource.data.published == true);
+      allow create: if isAdmin()
+        && validActivity(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin() && validActivity(request.resource.data);
+      allow delete: if false;
+
+      match /versions/{versionId} {
+        allow read: if isAdmin()
+          || (hasActiveStudentProfile(request.auth.uid)
+            && publishedActivityVersionExists(activityId, versionId));
+        allow create: if isAdmin() && validActivityVersion(request.resource.data);
+        allow update, delete: if false;
+      }
+
+      match /answerKeys/{versionId} {
+        allow read, create: if isAdmin();
+        allow update, delete: if false;
+      }
+    }
+
+    match /students/{studentId}/submissions/{submissionId} {
+      allow read: if isAdmin() || hasActiveStudentProfile(studentId);
+      allow create: if hasActiveStudentProfile(studentId)
+        && validSubmission(studentId, request.resource.data.activityId, submissionId, request.resource.data)
+        && request.resource.data.status == 'draft'
+        && request.resource.data.answers is map
+        && request.resource.data.answers.size() == 0
+        && currentPublishedActivityVersionExists(
+          request.resource.data.activityId,
+          request.resource.data.versionId
+        )
+        && request.resource.data.createdAt == request.time;
+      allow update: if hasActiveStudentProfile(studentId)
+        && resource.data.studentId == studentId
+        && resource.data.status == 'draft'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'answers', 'status', 'submittedAt', 'updatedAt'
+        ])
+        && validSubmission(studentId, resource.data.activityId, submissionId, request.resource.data)
+        && validAnswers(
+          request.resource.data.answers,
+          get(/databases/$(database)/documents/activities/$(resource.data.activityId)/versions/$(resource.data.versionId)).data.questionIds,
+          request.resource.data.status == 'submitted'
+        );
+      allow delete: if false;
+
+      match /evaluation/{evaluationId} {
+        allow read: if isAdmin() || hasActiveStudentProfile(studentId);
+        allow create: if isAdmin()
+          && evaluationId == 'final'
+          && validEvaluation(request.resource.data)
+          && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status == 'submitted';
+        allow update, delete: if false;
+      }
+    }
+  }
+}

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0 — Fase 3 Firebase
+
+- Adicionada fundação modular Firebase Auth por e-mail/senha, sessão persistente no navegador, logout e exigência de perfil Firestore previamente autorizado e ativo; sem cadastro público.
+- Configurado nas Rules o UID administrativo autorizado; testes usam UID de administrador fictício com substituição em memória.
+- Adicionado modelo Firestore e conjunto de Rules deny-by-default com UID administrativo explícito, isolamento entre alunos, gabaritos/critério privados, versões publicadas imutáveis, submissões e avaliações únicas.
+- Adicionados testes de Security Rules para execução no Firestore Emulator, configuração local mínima e dependências de teste.
+- Separada a leitura de snapshots publicados da seleção de versão para novos rascunhos; tentativas já iniciadas permanecem vinculadas à versão original após nova publicação.
+- Adicionados casos de regressão para snapshots históricos, envio de rascunho antigo, acesso anônimo e tentativa de aluno alterar o próprio perfil.
+- Documentados provisionamento manual de contas, limites de auditoria client-side e validações que Security Rules não conseguem garantir para valores dinâmicos.
+- Adicionada configuração Firebase Web local ignorada pelo Git e instruções Windows para Emulator e publicação manual de Rules somente após aprovação.
+- Adicionado workflow GitHub Actions para validar Fase 3 com Emulator, CLI fixada e falha explícita caso qualquer teste de Rules seja ignorado.
+- Firebase CLI e Java não estavam disponíveis, então os testes do Emulator não foram executados. Nenhum projeto remoto, plano Blaze, serviço pago ou deploy foi configurado; interface e demonstração local permanecem desconectadas.
+
 ## 0.2.0 — Fase 2
 
 - Implementado cadastro, edição, associação a módulos e liberação local de atividades.
