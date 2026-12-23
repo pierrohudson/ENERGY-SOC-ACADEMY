@@ -1,0 +1,721 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ClipboardCheck,
+  FileJson,
+  FileText,
+  LockKeyhole,
+  Plus,
+  Save,
+  Send,
+  ShieldCheck,
+  Upload,
+} from 'lucide-react'
+import LogViewer from './LogViewer'
+import type {
+  AcademyState,
+  Activity,
+  ActivityInput,
+  ActivityLog,
+  ActivityQuestion,
+  AnswerEvaluation,
+  Submission,
+  UserRole,
+} from '../../types/domain'
+import {
+  createDraft,
+  evaluateSubmission,
+  requestRevision,
+  saveActivity,
+  saveDraftAnswer,
+  startRevision,
+  submitDraft,
+} from '../../data/demo/localAcademy'
+
+const STUDENT_ID = 'demo-student'
+const INSTRUCTOR_ID = 'demo-instructor'
+
+function newId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID()}`
+}
+
+function activityInput(activity?: Activity): ActivityInput {
+  return activity
+    ? {
+        id: activity.id,
+        moduleId: activity.moduleId,
+        title: activity.title,
+        description: activity.description,
+        context: activity.context,
+        published: activity.published,
+        logs: structuredClone(activity.logs),
+        questions: structuredClone(activity.questions),
+      }
+    : {
+        moduleId: 'module-logs',
+        title: '',
+        description: '',
+        context: '',
+        published: false,
+        logs: [{ id: newId('log'), title: 'novo-log.txt', format: 'text', rawContent: '' }],
+        questions: [{ id: newId('question'), prompt: '', points: 10, criteria: [] }],
+      }
+}
+
+export default function ActivityWorkspace({
+  role,
+  state,
+  darkMode,
+  onChange,
+  onError,
+}: {
+  role: UserRole
+  state: AcademyState
+  darkMode: boolean
+  onChange: (state: AcademyState) => void
+  onError: (message: string | null) => void
+}) {
+  const [selectedActivityId, setSelectedActivityId] = useState('')
+  const [editingActivity, setEditingActivity] = useState<ActivityInput | null>(null)
+  const [selectedSubmissionId, setSelectedSubmissionId] = useState('')
+  const [studentActivityId, setStudentActivityId] = useState('')
+  const [studentSubmissionId, setStudentSubmissionId] = useState('')
+  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [evaluationScores, setEvaluationScores] = useState<Record<string, string>>({})
+  const [evaluationNotes, setEvaluationNotes] = useState<Record<string, string>>({})
+  const [generalFeedback, setGeneralFeedback] = useState('')
+  const [savedNotice, setSavedNotice] = useState('')
+
+  const submittedSubmissions = state.submissions.filter((item) => item.status === 'submitted')
+  const studentSubmissions = state.submissions
+    .filter((item) => item.studentId === STUDENT_ID)
+    .sort((left, right) => right.attempt - left.attempt)
+  const pendingRevision = studentSubmissions.find(
+    (item) =>
+      item.status === 'revision_requested' &&
+      !studentSubmissions.some((child) => child.parentSubmissionId === item.id),
+  )
+  const currentStudentDraft = studentSubmissions.find(
+    (item) => item.activityId === studentActivityId && item.status === 'draft',
+  )
+  const latestStudentAttempt = studentSubmissions.find((item) => item.activityId === studentActivityId)
+  const activeStudentSubmission =
+    studentSubmissions.find((item) => item.id === studentSubmissionId) ??
+    currentStudentDraft ??
+    latestStudentAttempt
+  const studentActivity = state.activities.find((item) => item.id === studentActivityId)
+
+  useEffect(() => {
+    if (!selectedActivityId && state.activities.length > 0) setSelectedActivityId(state.activities[0].id)
+  }, [selectedActivityId, state.activities])
+
+  useEffect(() => {
+    if (!studentActivityId) {
+      const firstPublished = state.activities.find((activity) => activity.published)
+      if (firstPublished) setStudentActivityId(firstPublished.id)
+    }
+  }, [state.activities, studentActivityId])
+
+  useEffect(() => {
+    setAnswers(activeStudentSubmission?.answers ?? {})
+  }, [activeStudentSubmission?.id])
+
+  const moduleNames = useMemo(
+    () => new Map(state.modules.map((module) => [module.id, module.title])),
+    [state.modules],
+  )
+
+  function run(action: () => AcademyState): boolean {
+    try {
+      onChange(action())
+      onError(null)
+      setSavedNotice('')
+      return true
+    } catch (error) {
+      onError(error instanceof Error ? error.message : 'Não foi possível concluir a operação.')
+      return false
+    }
+  }
+
+  async function importLog(file: File, logId: string) {
+    try {
+      const format = file.name.toLocaleLowerCase().endsWith('.json') ? 'json' : 'text'
+      const rawContent = await file.text()
+      if (format === 'json') {
+        try {
+          JSON.parse(rawContent)
+        } catch {
+          onError('O arquivo .json não contém JSON válido. O conteúdo original não foi alterado.')
+          return
+        }
+      }
+      setEditingActivity((current) =>
+        current
+          ? {
+              ...current,
+              logs: current.logs.map((log) =>
+                log.id === logId ? { ...log, title: file.name, format, rawContent } : log,
+              ),
+            }
+          : current,
+      )
+      onError(null)
+    } catch (error) {
+      onError(error instanceof Error ? `Não foi possível ler o arquivo: ${error.message}` : 'Não foi possível ler o arquivo.')
+    }
+  }
+
+  function saveActivityForm(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editingActivity) return
+    if (run(() => saveActivity(editingActivity, INSTRUCTOR_ID))) {
+      setEditingActivity(null)
+      setSavedNotice('Atividade salva na demonstração local.')
+    }
+  }
+
+  function openSubmission(submission: Submission) {
+    setSelectedSubmissionId(submission.id)
+    const evaluations = state.evaluations.find((item) => item.submissionId === submission.id)
+    setEvaluationScores(
+      Object.fromEntries(
+        submission.snapshot.questions.map((question) => [
+          question.id,
+          String(evaluations?.answers.find((answer) => answer.questionId === question.id)?.awardedPoints ?? 0),
+        ]),
+      ),
+    )
+    setEvaluationNotes(
+      Object.fromEntries(
+        submission.snapshot.questions.map((question) => [
+          question.id,
+          evaluations?.answers.find((answer) => answer.questionId === question.id)?.feedback ?? '',
+        ]),
+      ),
+    )
+    setGeneralFeedback(evaluations?.feedback ?? '')
+  }
+
+  function saveStudentDraft(submit = false) {
+    if (!activeStudentSubmission) return
+    let updated = state
+    try {
+      for (const question of activeStudentSubmission.snapshot.questions) {
+        updated = saveDraftAnswer(
+          activeStudentSubmission.id,
+          question.id,
+          answers[question.id] ?? '',
+          STUDENT_ID,
+        )
+      }
+      if (submit) updated = submitDraft(activeStudentSubmission.id, STUDENT_ID)
+      onChange(updated)
+      onError(null)
+      setSavedNotice(submit ? 'Atividade enviada para correção.' : 'Rascunho salvo neste navegador.')
+      if (submit) setStudentSubmissionId(activeStudentSubmission.id)
+    } catch (error) {
+      onError(error instanceof Error ? error.message : 'Não foi possível salvar as respostas.')
+    }
+  }
+
+  if (role === 'instructor') {
+    if (editingActivity) {
+      return (
+        <div className="lab-page">
+          <button className="lab-back-button" onClick={() => setEditingActivity(null)}>
+            <ArrowLeft size={16} /> Voltar ao laboratório
+          </button>
+          <div className="lab-heading">
+            <div className="eyebrow">MODO INSTRUTOR · {editingActivity.id ? 'EDIÇÃO' : 'NOVA ATIVIDADE'}</div>
+            <h1>{editingActivity.id ? 'Editar atividade' : 'Criar atividade'}</h1>
+            <p>As alterações criam uma nova versão. Tentativas já iniciadas mantêm seu próprio snapshot.</p>
+          </div>
+          <form className="panel activity-form" onSubmit={saveActivityForm}>
+            <div className="form-grid">
+              <label className="form-field form-span">
+                Título
+                <input
+                  required
+                  onChange={(event) => setEditingActivity({ ...editingActivity, title: event.target.value })}
+                  value={editingActivity.title}
+                />
+              </label>
+              <label className="form-field">
+                Módulo
+                <select
+                  onChange={(event) => setEditingActivity({ ...editingActivity, moduleId: event.target.value })}
+                  value={editingActivity.moduleId}
+                >
+                  {state.modules.map((module) => <option key={module.id} value={module.id}>{module.title}</option>)}
+                </select>
+              </label>
+              <label className="form-field">
+                Disponibilidade
+                <select
+                  onChange={(event) => setEditingActivity({ ...editingActivity, published: event.target.value === 'published' })}
+                  value={editingActivity.published ? 'published' : 'draft'}
+                >
+                  <option value="draft">Rascunho — não liberada</option>
+                  <option value="published">Liberada para o aluno</option>
+                </select>
+              </label>
+              <label className="form-field form-span">
+                Descrição
+                <textarea
+                  onChange={(event) => setEditingActivity({ ...editingActivity, description: event.target.value })}
+                  rows={2}
+                  value={editingActivity.description}
+                />
+              </label>
+              <label className="form-field form-span">
+                Contextualização
+                <textarea
+                  onChange={(event) => setEditingActivity({ ...editingActivity, context: event.target.value })}
+                  rows={3}
+                  value={editingActivity.context}
+                />
+              </label>
+            </div>
+
+            <section className="editor-section">
+              <div className="editor-section-heading">
+                <div><FileText size={17} /><div><strong>Logs de investigação</strong><span>Conteúdo salvo exatamente como inserido ou importado.</span></div></div>
+                <button
+                  className="button button-outline button-small"
+                  onClick={() => setEditingActivity({
+                    ...editingActivity,
+                    logs: [...editingActivity.logs, { id: newId('log'), title: 'novo-log.txt', format: 'text', rawContent: '' }],
+                  })}
+                  type="button"
+                ><Plus size={14} /> Adicionar log</button>
+              </div>
+              {editingActivity.logs.map((log) => (
+                <LogEditor
+                  key={log.id}
+                  log={log}
+                  onImport={(file) => { void importLog(file, log.id) }}
+                  onRemove={() => setEditingActivity({
+                    ...editingActivity,
+                    logs: editingActivity.logs.filter((item) => item.id !== log.id),
+                  })}
+                  onUpdate={(updatedLog) => setEditingActivity({
+                    ...editingActivity,
+                    logs: editingActivity.logs.map((item) => item.id === log.id ? updatedLog : item),
+                  })}
+                />
+              ))}
+            </section>
+
+            <section className="editor-section">
+              <div className="editor-section-heading">
+                <div><ClipboardCheck size={17} /><div><strong>Perguntas e critérios</strong><span>Questões discursivas; pontuação total obrigatória: 10 pontos.</span></div></div>
+                <button
+                  className="button button-outline button-small"
+                  onClick={() => setEditingActivity({
+                    ...editingActivity,
+                    questions: [...editingActivity.questions, { id: newId('question'), prompt: '', points: 1, criteria: [] }],
+                  })}
+                  type="button"
+                ><Plus size={14} /> Adicionar pergunta</button>
+              </div>
+              {editingActivity.questions.map((question, index) => (
+                <QuestionEditor
+                  index={index}
+                  key={question.id}
+                  question={question}
+                  onRemove={() => setEditingActivity({
+                    ...editingActivity,
+                    questions: editingActivity.questions.filter((item) => item.id !== question.id),
+                  })}
+                  onUpdate={(updated) => setEditingActivity({
+                    ...editingActivity,
+                    questions: editingActivity.questions.map((item) => item.id === question.id ? updated : item),
+                  })}
+                />
+              ))}
+              <div className={`points-total ${Math.abs(editingActivity.questions.reduce((sum, question) => sum + question.points, 0) - 10) < 0.001 ? 'points-valid' : ''}`}>
+                Total: {editingActivity.questions.reduce((sum, question) => sum + question.points, 0)} / 10 pontos
+              </div>
+            </section>
+            <div className="form-actions">
+              <span className="local-hint"><LockKeyhole size={14} /> Persistido somente neste navegador.</span>
+              <button className="button button-outline" onClick={() => setEditingActivity(null)} type="button">Cancelar</button>
+              <button className="button button-primary" type="submit"><Save size={15} /> Salvar atividade</button>
+            </div>
+          </form>
+        </div>
+      )
+    }
+
+    const reviewingSubmission = state.submissions.find((item) => item.id === selectedSubmissionId)
+    if (reviewingSubmission) {
+      const existingEvaluation = state.evaluations.find((item) => item.submissionId === reviewingSubmission.id)
+      return (
+        <div className="lab-page">
+          <button className="lab-back-button" onClick={() => setSelectedSubmissionId('')}><ArrowLeft size={16} /> Voltar à gestão</button>
+          <div className="lab-heading">
+            <div className="eyebrow">MODO INSTRUTOR · CORREÇÃO MANUAL</div>
+            <h1>{reviewingSubmission.snapshot.title}</h1>
+            <p>Tentativa {reviewingSubmission.attempt} · {reviewingSubmission.submittedAt ? new Date(reviewingSubmission.submittedAt).toLocaleString('pt-BR') : 'data não informada'}</p>
+          </div>
+          <div className="review-grid">
+            <div className="review-answer-list">
+              {reviewingSubmission.snapshot.questions.map((question, index) => {
+                const award = existingEvaluation?.answers.find((item) => item.questionId === question.id)?.awardedPoints
+                return (
+                  <section className="panel answer-review-card" key={question.id}>
+                    <div className="question-title"><span>{String(index + 1).padStart(2, '0')}</span><strong>{question.prompt}</strong></div>
+                    <div className="student-answer">{reviewingSubmission.answers[question.id] || 'Sem resposta.'}</div>
+                    <div className="criteria-box"><strong>Critérios de avaliação</strong><ul>{question.criteria.map((criterion) => <li key={criterion}>{criterion}</li>)}</ul></div>
+                    {existingEvaluation ? (
+                      <div className="review-saved-score">{award ?? 0} / {question.points} pontos · avaliação registrada e imutável</div>
+                    ) : (
+                      <div className="review-scoring">
+                        <label className="form-field">Pontos (máx. {question.points})
+                          <input
+                            max={question.points}
+                            min={0}
+                            onChange={(event) => setEvaluationScores({ ...evaluationScores, [question.id]: event.target.value })}
+                            step="0.1"
+                            type="number"
+                            value={evaluationScores[question.id] ?? '0'}
+                          />
+                        </label>
+                        <label className="form-field">Comentário individual
+                          <textarea
+                            onChange={(event) => setEvaluationNotes({ ...evaluationNotes, [question.id]: event.target.value })}
+                            rows={2}
+                            value={evaluationNotes[question.id] ?? ''}
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </section>
+                )
+              })}
+            </div>
+            <aside className="panel review-sidebar">
+              <div className="eyebrow">AVALIAÇÃO</div>
+              <h2>{existingEvaluation ? `${existingEvaluation.score.toFixed(1)} / 10` : 'Correção manual'}</h2>
+              {existingEvaluation ? (
+                <p>{existingEvaluation.feedback || 'Sem feedback geral.'}</p>
+              ) : (
+                <>
+                  <label className="form-field">Feedback geral
+                    <textarea onChange={(event) => setGeneralFeedback(event.target.value)} rows={5} value={generalFeedback} />
+                  </label>
+                  <button
+                    className="button button-primary button-full"
+                    onClick={() => {
+                      const scores: AnswerEvaluation[] = reviewingSubmission.snapshot.questions.map((question) => ({
+                        questionId: question.id,
+                        awardedPoints: Number(evaluationScores[question.id] ?? 0),
+                        feedback: evaluationNotes[question.id] ?? '',
+                      }))
+                      if (run(() => evaluateSubmission(reviewingSubmission.id, INSTRUCTOR_ID, scores, generalFeedback))) {
+                        setSelectedSubmissionId('')
+                      }
+                    }}
+                  ><Check size={15} /> Salvar nota e feedback</button>
+                  <div className="review-divider">OU</div>
+                  <button
+                    className="button button-outline button-full"
+                    onClick={() => {
+                      if (!generalFeedback.trim()) {
+                        onError('Escreva um feedback antes de solicitar revisão.')
+                        return
+                      }
+                      if (run(() => requestRevision(reviewingSubmission.id, INSTRUCTOR_ID, generalFeedback))) {
+                        setSelectedSubmissionId('')
+                      }
+                    }}
+                  >Solicitar nova tentativa</button>
+                  <p className="review-warning">A avaliação registrada e as respostas enviadas não poderão ser editadas. Revisões criam uma nova tentativa.</p>
+                </>
+              )}
+            </aside>
+          </div>
+        </div>
+      )
+    }
+
+    return (
+      <div className="lab-page">
+        <div className="lab-heading lab-heading-row">
+          <div><div className="eyebrow">MODO INSTRUTOR · LABORATÓRIO</div><h1>Atividades</h1><p>Crie, edite, libere e corrija atividades de treinamento.</p></div>
+          <button className="button button-primary" onClick={() => setEditingActivity(activityInput())}><Plus size={16} /> Nova atividade</button>
+        </div>
+        {savedNotice && <div className="success-message"><Check size={16} /> {savedNotice}</div>}
+        <section className="panel activity-list-panel">
+          <div className="list-heading"><div>ATIVIDADE / MÓDULO</div><div>VERSÃO</div><div>LIBERAÇÃO</div><div>AGUARDANDO CORREÇÃO</div><div /></div>
+          {state.activities.map((activity) => (
+            <div className="activity-list-row" key={activity.id}>
+              <div className="activity-list-main"><strong>{activity.title}</strong><span>{moduleNames.get(activity.moduleId) ?? 'Módulo removido'} · {activity.questions.length} perguntas · {activity.logs.length} logs</span></div>
+              <span className="version-badge">v{activity.version}</span>
+              <span className={activity.published ? 'published-badge' : 'draft-badge'}>{activity.published ? 'Liberada' : 'Rascunho'}</span>
+              <span className="queue-count">{state.submissions.filter((item) => item.activityId === activity.id && item.status === 'submitted').length}</span>
+              <button className="button button-outline button-small" onClick={() => setEditingActivity(activityInput(activity))}>Editar</button>
+            </div>
+          ))}
+          {state.activities.length === 0 && <p className="empty-state">Ainda não há atividades. Crie uma para iniciar o laboratório.</p>}
+        </section>
+        <section className="panel correction-panel">
+          <div className="panel-heading"><div><div className="eyebrow">FILA DE CORREÇÃO</div><h2>Respostas enviadas</h2></div><span className="queue-count">{submittedSubmissions.length}</span></div>
+          {submittedSubmissions.length === 0 ? (
+            <p className="empty-state">Nenhuma tentativa aguardando correção.</p>
+          ) : submittedSubmissions.map((submission) => (
+            <div className="correction-row" key={submission.id}>
+              <div><strong>{submission.snapshot.title}</strong><span>Aluno fictício · Tentativa {submission.attempt} · {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString('pt-BR') : ''}</span></div>
+              <button className="button button-primary button-small" onClick={() => openSubmission(submission)}>Corrigir <ArrowRight size={14} /></button>
+            </div>
+          ))}
+        </section>
+        <div className="lab-safety-note"><ShieldCheck size={16} /> Conteúdo e tentativas são fictícios e ficam armazenados localmente neste navegador.</div>
+      </div>
+    )
+  }
+
+  if (studentActivity) {
+    const studentEvaluation = activeStudentSubmission
+      ? state.evaluations.find((item) => item.submissionId === activeStudentSubmission.id)
+      : undefined
+    const isEditable = activeStudentSubmission?.status === 'draft'
+    return (
+      <div className="lab-page">
+        <div className="lab-heading">
+          <div className="eyebrow">MODO ALUNO · LABORATÓRIO</div>
+          <h1>{activeStudentSubmission?.snapshot.title ?? studentActivity.title}</h1>
+          <p>{activeStudentSubmission?.snapshot.description ?? studentActivity.description}</p>
+        </div>
+        {savedNotice && <div className="success-message"><Check size={16} /> {savedNotice}</div>}
+        <div className="student-layout">
+          <div className="student-main">
+            <section className="panel context-panel">
+              <div className="eyebrow">CONTEXTO DO EXERCÍCIO</div>
+              <p>{activeStudentSubmission?.snapshot.context ?? studentActivity.context}</p>
+              <div className="snapshot-meta">Versão do conteúdo: v{activeStudentSubmission?.snapshot.version ?? studentActivity.version}</div>
+            </section>
+            <section className="panel student-log-panel">
+              <div className="panel-heading"><div><div className="eyebrow">EVIDÊNCIAS</div><h2>Logs da atividade</h2></div></div>
+              <LogViewer darkMode={darkMode} logs={activeStudentSubmission?.snapshot.logs ?? studentActivity.logs} />
+            </section>
+            {activeStudentSubmission && (
+              <section className="panel student-answers-panel">
+                <div className="panel-heading"><div><div className="eyebrow">ANÁLISE</div><h2>{isEditable ? 'Suas respostas' : `Tentativa ${activeStudentSubmission.attempt}`}</h2></div>
+                  <span className={`submission-state state-${activeStudentSubmission.status}`}>{statusLabel(activeStudentSubmission.status)}</span>
+                </div>
+                <div className="student-question-list">
+                  {activeStudentSubmission.snapshot.questions.map((question, index) => {
+                    const earned = studentEvaluation?.answers.find((item) => item.questionId === question.id)
+                    return (
+                      <div className="student-question" key={question.id}>
+                        <label className="student-question-label" htmlFor={`answer-${question.id}`}>
+                          <span>{String(index + 1).padStart(2, '0')}</span><strong>{question.prompt}</strong><small>{question.points} {question.points === 1 ? 'ponto' : 'pontos'}</small>
+                        </label>
+                        {isEditable ? (
+                          <textarea
+                            id={`answer-${question.id}`}
+                            onChange={(event) => setAnswers({ ...answers, [question.id]: event.target.value })}
+                            placeholder="Escreva sua análise com suas próprias palavras e cite as evidências do log..."
+                            rows={3}
+                            value={answers[question.id] ?? ''}
+                          />
+                        ) : (
+                          <div className="locked-answer" id={`answer-${question.id}`}>{activeStudentSubmission.answers[question.id] || 'Sem resposta.'}</div>
+                        )}
+                        {earned?.feedback && <div className="individual-feedback"><strong>Feedback:</strong> {earned.feedback}</div>}
+                      </div>
+                    )
+                  })}
+                </div>
+                {studentEvaluation && (
+                  <div className="grade-feedback">
+                    <div className="grade-display">{studentEvaluation.score.toFixed(1)}<span> / 10</span></div>
+                    <div><strong>Feedback do instrutor</strong><p>{studentEvaluation.feedback || 'Sem feedback geral.'}</p></div>
+                  </div>
+                )}
+                {activeStudentSubmission.status === 'revision_requested' && activeStudentSubmission.reviewFeedback && (
+                  <div className="revision-feedback"><strong>Revisão solicitada pelo instrutor</strong><p>{activeStudentSubmission.reviewFeedback}</p></div>
+                )}
+                {isEditable && (
+                  <div className="student-actions">
+                    <button className="button button-outline" onClick={() => saveStudentDraft(false)}><Save size={15} /> Salvar rascunho</button>
+                    <button className="button button-primary" onClick={() => {
+                      if (!window.confirm('Enviar respostas para correção? Depois do envio, esta tentativa não poderá ser editada.')) return
+                      saveStudentDraft(true)
+                    }}><Send size={15} /> Enviar para correção</button>
+                  </div>
+                )}
+              </section>
+            )}
+            {!activeStudentSubmission && (
+              <section className="panel start-activity-panel">
+                <p>Leia os logs, responda às perguntas discursivas e justifique suas conclusões com evidências.</p>
+                <button className="button button-primary" onClick={() => run(() => {
+                  const next = createDraft(studentActivity.id, STUDENT_ID)
+                  const draft = next.submissions.find((item) => item.activityId === studentActivity.id && item.studentId === STUDENT_ID && item.status === 'draft')
+                  if (draft) setStudentSubmissionId(draft.id)
+                  return next
+                })}><ArrowRight size={15} /> Iniciar atividade</button>
+              </section>
+            )}
+          </div>
+          <aside className="student-aside">
+            <section className="panel activity-switcher">
+              <div className="eyebrow">ATIVIDADES LIBERADAS</div>
+              {state.activities.filter((item) => item.published).map((activity) => (
+                <button
+                  aria-current={studentActivityId === activity.id ? 'true' : undefined}
+                  className="available-activity"
+                  key={activity.id}
+                  onClick={() => { setStudentActivityId(activity.id); setStudentSubmissionId(''); setSavedNotice('') }}
+                >
+                  <span>{activity.title}</span><small>{moduleNames.get(activity.moduleId)}</small>
+                </button>
+              ))}
+            </section>
+            <section className="panel attempt-history">
+              <div className="eyebrow">HISTÓRICO DE TENTATIVAS</div>
+              {studentSubmissions.filter((item) => item.activityId === studentActivityId).length === 0 ? (
+                <p>Nenhuma tentativa iniciada.</p>
+              ) : studentSubmissions.filter((item) => item.activityId === studentActivityId).map((submission) => {
+                const evaluation = state.evaluations.find((item) => item.submissionId === submission.id)
+                return (
+                  <button className={`attempt-row ${activeStudentSubmission?.id === submission.id ? 'attempt-row-active' : ''}`} key={submission.id} onClick={() => setStudentSubmissionId(submission.id)}>
+                    <span><strong>Tentativa {submission.attempt}</strong><small>Versão v{submission.snapshot.version} · {new Date(submission.createdAt).toLocaleDateString('pt-BR')}</small></span>
+                    <span className="attempt-grade">{evaluation ? `${evaluation.score.toFixed(1)}/10` : statusLabel(submission.status)}</span>
+                  </button>
+                )
+              })}
+              {pendingRevision?.activityId === studentActivityId && (
+                <button className="button button-outline button-full revision-button" onClick={() => {
+                  const requested = pendingRevision
+                  if (!requested) return
+                  run(() => {
+                    const next = startRevision(requested.id, STUDENT_ID)
+                    const draft = next.submissions.find((item) => item.parentSubmissionId === requested.id && item.status === 'draft')
+                    if (draft) setStudentSubmissionId(draft.id)
+                    return next
+                  })
+                }}><ArrowRight size={14} /> Iniciar revisão solicitada</button>
+              )}
+              {studentSubmissions.some((item) => item.activityId === studentActivityId && item.status === 'reviewed') && (
+                <button className="button button-outline button-full revision-button" onClick={() => run(() => {
+                  const next = createDraft(studentActivityId, STUDENT_ID)
+                  const draft = next.submissions.find((item) => item.activityId === studentActivityId && item.studentId === STUDENT_ID && item.status === 'draft')
+                  if (draft) setStudentSubmissionId(draft.id)
+                  return next
+                })}><Plus size={14} /> Nova tentativa</button>
+              )}
+            </section>
+            <div className="lab-safety-note"><LockKeyhole size={14} /> Demonstração local: sem conta real ou segurança de produção.</div>
+          </aside>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="lab-page">
+      <div className="lab-heading"><div className="eyebrow">MODO ALUNO · LABORATÓRIO</div><h1>Atividades disponíveis</h1><p>Atividades liberadas pelo instrutor para esta trilha.</p></div>
+      <section className="panel activity-list-panel">
+        {state.activities.filter((activity) => activity.published).map((activity) => (
+          <button className="available-activity" key={activity.id} onClick={() => setStudentActivityId(activity.id)}>
+            <span>{activity.title}</span><small>{moduleNames.get(activity.moduleId)} · {activity.questions.length} perguntas · {activity.logs.length} logs</small>
+          </button>
+        ))}
+        {state.activities.every((activity) => !activity.published) && <p className="empty-state">Ainda não há atividades liberadas.</p>}
+      </section>
+    </div>
+  )
+}
+
+function statusLabel(status: Submission['status']): string {
+  const labels: Record<Submission['status'], string> = {
+    draft: 'Rascunho',
+    submitted: 'Aguardando correção',
+    reviewed: 'Corrigida',
+    revision_requested: 'Revisão solicitada',
+  }
+  return labels[status]
+}
+
+function LogEditor({
+  log,
+  onUpdate,
+  onRemove,
+  onImport,
+}: {
+  log: ActivityLog
+  onUpdate: (log: ActivityLog) => void
+  onRemove: () => void
+  onImport: (file: File) => void
+}) {
+  return (
+    <div className="log-editor">
+      <div className="log-editor-heading">
+        {log.format === 'json' ? <FileJson size={15} /> : <FileText size={15} />}
+        <input aria-label="Nome do arquivo de log" onChange={(event) => onUpdate({ ...log, title: event.target.value })} value={log.title} />
+        <label className="button button-outline button-small import-button">
+          <Upload size={13} /> Importar JSON/TXT
+          <input
+            accept=".json,.txt,application/json,text/plain"
+            aria-label={`Importar arquivo para ${log.title}`}
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              if (file) onImport(file)
+              event.target.value = ''
+            }}
+            type="file"
+          />
+        </label>
+        <button aria-label={`Remover ${log.title}`} className="icon-button remove-log" onClick={onRemove} type="button">×</button>
+      </div>
+      <textarea
+        aria-label={`Conteúdo original de ${log.title}`}
+        className="log-edit-area"
+        onChange={(event) => onUpdate({ ...log, rawContent: event.target.value })}
+        placeholder="Cole aqui o conteúdo fictício do log..."
+        rows={Math.min(12, Math.max(5, log.rawContent.split('\n').length))}
+        spellCheck={false}
+        value={log.rawContent}
+      />
+      <span className="original-log-note">Importação preserva exatamente os bytes decodificados como texto; o visualizador nunca executa HTML.</span>
+    </div>
+  )
+}
+
+function QuestionEditor({
+  question,
+  index,
+  onUpdate,
+  onRemove,
+}: {
+  question: ActivityQuestion
+  index: number
+  onUpdate: (question: ActivityQuestion) => void
+  onRemove: () => void
+}) {
+  return (
+    <div className="question-editor">
+      <div className="question-editor-head"><span>Pergunta {index + 1}</span><button aria-label={`Remover pergunta ${index + 1}`} className="remove-text-button" onClick={onRemove} type="button">Remover</button></div>
+      <label className="form-field">Enunciado discursivo
+        <textarea onChange={(event) => onUpdate({ ...question, prompt: event.target.value })} required rows={2} value={question.prompt} />
+      </label>
+      <div className="question-editor-bottom">
+        <label className="form-field">Pontos
+          <input max={10} min={0.1} onChange={(event) => onUpdate({ ...question, points: Number(event.target.value) })} required step="0.1" type="number" value={question.points} />
+        </label>
+        <label className="form-field criteria-field">Critérios de avaliação <span>um critério por linha</span>
+          <textarea
+            onChange={(event) => onUpdate({ ...question, criteria: event.target.value.split('\n').filter(Boolean) })}
+            rows={2}
+            value={question.criteria.join('\n')}
+          />
+        </label>
+      </div>
+    </div>
+  )
+}

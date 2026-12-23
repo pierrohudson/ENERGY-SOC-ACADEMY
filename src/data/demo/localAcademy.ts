@@ -1,0 +1,379 @@
+import type {
+  AcademyEvent,
+  AcademyState,
+  Activity,
+  ActivityInput,
+  ActivitySnapshot,
+  AnswerEvaluation,
+  Evaluation,
+  Submission,
+} from '../../types/domain'
+import { createDemoSeed } from './seed'
+
+export const DEMO_STORAGE_KEY = 'energy-soc-academy-demo-v1'
+
+function createId(): string {
+  return crypto.randomUUID()
+}
+
+function timestamp(): string {
+  return new Date().toISOString()
+}
+
+function clone<T>(value: T): T {
+  return structuredClone(value)
+}
+
+function recordEvent(
+  state: AcademyState,
+  type: AcademyEvent['type'],
+  actorId: string,
+  entityId: string,
+): AcademyState {
+  return {
+    ...state,
+    events: [...state.events, { id: createId(), type, actorId, entityId, occurredAt: timestamp() }],
+  }
+}
+
+function saveState(state: AcademyState): AcademyState {
+  try {
+    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state))
+  } catch (error) {
+    throw new Error(
+      error instanceof Error
+        ? `Não foi possível salvar a demonstração no navegador: ${error.message}`
+        : 'Não foi possível salvar a demonstração no navegador.',
+    )
+  }
+  window.dispatchEvent(new CustomEvent('academy-demo-updated'))
+  return state
+}
+
+export function loadAcademyState(): AcademyState {
+  const stored = localStorage.getItem(DEMO_STORAGE_KEY)
+  if (!stored) {
+    return saveState(createDemoSeed())
+  }
+
+  let state: unknown
+  try {
+    state = JSON.parse(stored)
+  } catch {
+    throw new Error('Os dados locais da demonstração não são válidos. Eles não foram sobrescritos.')
+  }
+  if (
+    typeof state !== 'object' ||
+    state === null ||
+    !('schemaVersion' in state) ||
+    state.schemaVersion !== 1 ||
+    !('modules' in state) ||
+    !Array.isArray(state.modules) ||
+    !('activities' in state) ||
+    !Array.isArray(state.activities) ||
+    !('submissions' in state) ||
+    !Array.isArray(state.submissions) ||
+    !('evaluations' in state) ||
+    !Array.isArray(state.evaluations) ||
+    !('events' in state) ||
+    !Array.isArray(state.events)
+  ) {
+    throw new Error('Versão ou formato dos dados locais incompatível. Os dados não foram sobrescritos.')
+  }
+  return state as AcademyState
+}
+
+function updateState(updater: (state: AcademyState) => AcademyState): AcademyState {
+  return saveState(updater(loadAcademyState()))
+}
+
+function createSnapshot(activity: Activity): ActivitySnapshot {
+  return clone({
+    version: activity.version,
+    moduleId: activity.moduleId,
+    title: activity.title,
+    description: activity.description,
+    context: activity.context,
+    logs: activity.logs,
+    questions: activity.questions,
+  })
+}
+
+function validateActivity(input: ActivityInput, state: AcademyState): void {
+  if (!state.modules.some((module) => module.id === input.moduleId)) {
+    throw new Error('Selecione um módulo válido para a atividade.')
+  }
+  if (!input.title.trim()) throw new Error('Informe o título da atividade.')
+  if (input.logs.length === 0 || input.logs.some((log) => !log.rawContent.trim())) {
+    throw new Error('Adicione ao menos um log com conteúdo.')
+  }
+  if (input.questions.length === 0 || input.questions.some((question) => !question.prompt.trim())) {
+    throw new Error('Adicione ao menos uma pergunta discursiva.')
+  }
+  if (input.questions.some((question) => question.criteria.length === 0)) {
+    throw new Error('Defina ao menos um critério de avaliação para cada pergunta.')
+  }
+  const totalPoints = input.questions.reduce((sum, question) => sum + question.points, 0)
+  if (input.questions.some((question) => question.points <= 0 || !Number.isFinite(question.points))) {
+    throw new Error('A pontuação de cada pergunta deve ser maior que zero.')
+  }
+  if (Math.abs(totalPoints - 10) > 0.001) {
+    throw new Error('A soma das pontuações das perguntas deve ser exatamente 10.')
+  }
+}
+
+export function saveActivity(input: ActivityInput, actorId: string): AcademyState {
+  return updateState((state) => {
+    validateActivity(input, state)
+    const existing = input.id ? state.activities.find((item) => item.id === input.id) : undefined
+    const activity: Activity = {
+      id: existing?.id ?? createId(),
+      version: existing ? existing.version + 1 : 1,
+      moduleId: input.moduleId,
+      title: input.title.trim(),
+      description: input.description.trim(),
+      context: input.context.trim(),
+      published: input.published,
+      updatedAt: timestamp(),
+      logs: clone(input.logs),
+      questions: clone(input.questions),
+    }
+    const activities = existing
+      ? state.activities.map((item) => (item.id === activity.id ? activity : item))
+      : [...state.activities, activity]
+    const updatedState = recordEvent(
+      state,
+      existing ? 'activity_updated' : 'activity_created',
+      actorId,
+      activity.id,
+    )
+    return { ...updatedState, activities }
+  })
+}
+
+export function createDraft(activityId: string, studentId: string): AcademyState {
+  return updateState((state) => {
+    const activity = state.activities.find((item) => item.id === activityId && item.published)
+    if (!activity) throw new Error('Esta atividade não está disponível para o aluno.')
+    const previousAttempts = state.submissions.filter(
+      (item) => item.activityId === activityId && item.studentId === studentId,
+    )
+    const latest = previousAttempts.reduce<Submission | undefined>(
+      (current, submission) => (!current || submission.attempt > current.attempt ? submission : current),
+      undefined,
+    )
+    if (latest?.status === 'draft') return state
+    if (latest?.status === 'submitted') {
+      throw new Error('A tentativa enviada aguarda correção.')
+    }
+    const submission: Submission = {
+      id: createId(),
+      activityId,
+      studentId,
+      attempt: (latest?.attempt ?? 0) + 1,
+      parentSubmissionId: null,
+      status: 'draft',
+      snapshot: createSnapshot(activity),
+      answers: {},
+      reviewFeedback: null,
+      createdAt: timestamp(),
+      submittedAt: null,
+      reviewedAt: null,
+    }
+    return recordEvent(
+      { ...state, submissions: [...state.submissions, submission] },
+      'submission_created',
+      studentId,
+      submission.id,
+    )
+  })
+}
+
+export function startRevision(submissionId: string, studentId: string): AcademyState {
+  return updateState((state) => {
+    const original = state.submissions.find(
+      (item) => item.id === submissionId && item.studentId === studentId,
+    )
+    if (!original || original.status !== 'revision_requested') {
+      throw new Error('Esta tentativa não possui revisão solicitada.')
+    }
+    const latest = state.submissions
+      .filter((item) => item.activityId === original.activityId && item.studentId === studentId)
+      .reduce<Submission | undefined>(
+        (current, submission) => (!current || submission.attempt > current.attempt ? submission : current),
+        undefined,
+      )
+    if (latest?.status === 'draft') return state
+    const revision: Submission = {
+      id: createId(),
+      activityId: original.activityId,
+      studentId,
+      attempt: (latest?.attempt ?? 0) + 1,
+      parentSubmissionId: original.id,
+      status: 'draft',
+      snapshot: clone(original.snapshot),
+      answers: clone(original.answers),
+      reviewFeedback: null,
+      createdAt: timestamp(),
+      submittedAt: null,
+      reviewedAt: null,
+    }
+    return recordEvent(
+      { ...state, submissions: [...state.submissions, revision] },
+      'submission_created',
+      studentId,
+      revision.id,
+    )
+  })
+}
+
+export function saveDraftAnswer(
+  submissionId: string,
+  questionId: string,
+  answer: string,
+  studentId: string,
+): AcademyState {
+  return updateState((state) => {
+    const submission = state.submissions.find(
+      (item) => item.id === submissionId && item.studentId === studentId,
+    )
+    if (!submission || submission.status !== 'draft') {
+      throw new Error('Somente rascunhos próprios podem ser editados.')
+    }
+    if (!submission.snapshot.questions.some((question) => question.id === questionId)) {
+      throw new Error('A pergunta não pertence a esta tentativa.')
+    }
+    return recordEvent(
+      {
+        ...state,
+        submissions: state.submissions.map((item) =>
+          item.id === submissionId
+            ? { ...item, answers: { ...item.answers, [questionId]: answer } }
+            : item,
+        ),
+      },
+      'draft_saved',
+      studentId,
+      submissionId,
+    )
+  })
+}
+
+export function submitDraft(submissionId: string, studentId: string): AcademyState {
+  return updateState((state) => {
+    const submission = state.submissions.find(
+      (item) => item.id === submissionId && item.studentId === studentId,
+    )
+    if (!submission || submission.status !== 'draft') {
+      throw new Error('Somente um rascunho próprio pode ser enviado.')
+    }
+    if (submission.snapshot.questions.some((question) => !submission.answers[question.id]?.trim())) {
+      throw new Error('Responda todas as perguntas antes de enviar.')
+    }
+    const submissions = state.submissions.map((item) =>
+      item.id === submissionId
+        ? { ...item, answers: Object.freeze({ ...item.answers }), status: 'submitted' as const, submittedAt: timestamp() }
+        : item,
+    )
+    return recordEvent({ ...state, submissions }, 'submission_sent', studentId, submissionId)
+  })
+}
+
+export function evaluateSubmission(
+  submissionId: string,
+  actorId: string,
+  answerEvaluations: AnswerEvaluation[],
+  feedback: string,
+): AcademyState {
+  return updateState((state) => {
+    const submission = state.submissions.find((item) => item.id === submissionId)
+    if (!submission) {
+      throw new Error('Esta tentativa não existe.')
+    }
+    if (state.evaluations.some((item) => item.submissionId === submissionId)) {
+      throw new Error('Esta tentativa já foi corrigida. As avaliações são preservadas.')
+    }
+    if (submission.status !== 'submitted') {
+      throw new Error('Esta tentativa não está aguardando correção.')
+    }
+    const questionIds = new Set(submission.snapshot.questions.map((question) => question.id))
+    if (
+      answerEvaluations.length !== questionIds.size ||
+      answerEvaluations.some((item) => !questionIds.has(item.questionId))
+    ) {
+      throw new Error('Informe uma avaliação para cada pergunta desta tentativa.')
+    }
+    for (const question of submission.snapshot.questions) {
+      const answerEvaluation = answerEvaluations.find((item) => item.questionId === question.id)
+      if (
+        !answerEvaluation ||
+        !Number.isFinite(answerEvaluation.awardedPoints) ||
+        answerEvaluation.awardedPoints < 0 ||
+        answerEvaluation.awardedPoints > question.points
+      ) {
+        throw new Error(`A pontuação de "${question.prompt}" deve ficar entre 0 e ${question.points}.`)
+      }
+    }
+    const totalPoints = submission.snapshot.questions.reduce((sum, question) => sum + question.points, 0)
+    const awardedPoints = answerEvaluations.reduce((sum, answer) => sum + answer.awardedPoints, 0)
+    const evaluation: Evaluation = {
+      id: createId(),
+      submissionId,
+      score: Math.round((awardedPoints / totalPoints) * 100) / 10,
+      totalPoints,
+      feedback: feedback.trim(),
+      answers: clone(answerEvaluations),
+      evaluatedAt: timestamp(),
+    }
+    return recordEvent(
+      {
+        ...state,
+        submissions: state.submissions.map((item) =>
+          item.id === submissionId ? { ...item, status: 'reviewed', reviewedAt: evaluation.evaluatedAt } : item,
+        ),
+        evaluations: [...state.evaluations, evaluation],
+      },
+      'evaluation_created',
+      actorId,
+      submissionId,
+    )
+  })
+}
+
+export function requestRevision(
+  submissionId: string,
+  actorId: string,
+  feedback: string,
+): AcademyState {
+  return updateState((state) => {
+    const submission = state.submissions.find((item) => item.id === submissionId)
+    if (!submission || submission.status !== 'submitted') {
+      throw new Error('A revisão só pode ser solicitada para uma tentativa aguardando correção.')
+    }
+    if (state.evaluations.some((item) => item.submissionId === submissionId)) {
+      throw new Error('Esta tentativa já foi corrigida.')
+    }
+    return recordEvent(
+      {
+        ...state,
+        submissions: state.submissions.map((item) =>
+          item.id === submissionId
+            ? {
+                ...item,
+                status: 'revision_requested',
+                reviewFeedback: feedback.trim(),
+                reviewedAt: timestamp(),
+              }
+            : item,
+        ),
+      },
+      'revision_requested',
+      actorId,
+      submissionId,
+    )
+  })
+}
+
+export function clearDemoData(): AcademyState {
+  return saveState(createDemoSeed())
+}

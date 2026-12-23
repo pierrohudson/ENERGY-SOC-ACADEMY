@@ -1,0 +1,100 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import {
+  createDraft,
+  DEMO_STORAGE_KEY,
+  evaluateSubmission,
+  loadAcademyState,
+  requestRevision,
+  saveActivity,
+  saveDraftAnswer,
+  startRevision,
+  submitDraft,
+} from './localAcademy'
+
+const STUDENT = 'demo-student'
+const INSTRUCTOR = 'demo-instructor'
+
+function answerEveryQuestion(submissionId: string) {
+  let state = loadAcademyState()
+  const submission = state.submissions.find((item) => item.id === submissionId)
+  if (!submission) throw new Error('test submission missing')
+  for (const question of submission.snapshot.questions) {
+    state = saveDraftAnswer(submissionId, question.id, `Fato observado para ${question.id}.`, STUDENT)
+  }
+  return submitDraft(submissionId, STUDENT)
+}
+
+describe('local demonstration repository', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    loadAcademyState()
+  })
+
+  it('keeps exact original logs and activity version snapshots across edits and reloads', () => {
+    const state = loadAcademyState()
+    const original = state.activities[0]
+    const originalRaw = original.logs[0].rawContent
+    const draft = createDraft(original.id, STUDENT).submissions[0]
+
+    saveActivity({
+      id: original.id,
+      moduleId: original.moduleId,
+      title: 'Versão editada',
+      description: original.description,
+      context: original.context,
+      published: true,
+      logs: original.logs.map((log) => ({ ...log, rawContent: `${log.rawContent}\n  ` })),
+      questions: original.questions,
+    }, INSTRUCTOR)
+
+    const reloaded = loadAcademyState()
+    expect(reloaded.activities[0].version).toBe(2)
+    expect(reloaded.activities[0].logs[0].rawContent).toBe(`${originalRaw}\n  `)
+    expect(reloaded.submissions.find((item) => item.id === draft.id)?.snapshot.version).toBe(1)
+    expect(reloaded.submissions.find((item) => item.id === draft.id)?.snapshot.logs[0].rawContent).toBe(originalRaw)
+    const stored = JSON.parse(localStorage.getItem(DEMO_STORAGE_KEY) ?? '{}') as typeof reloaded
+    expect(stored.submissions[0].snapshot.logs[0].rawContent).toBe(originalRaw)
+  })
+
+  it('makes sent answers and manual evaluations immutable and persists the reviewed attempt', () => {
+    const activity = loadAcademyState().activities[0]
+    const draft = createDraft(activity.id, STUDENT).submissions[0]
+    const submitted = answerEveryQuestion(draft.id)
+    const sentAttempt = submitted.submissions.find((item) => item.id === draft.id)
+    expect(sentAttempt?.status).toBe('submitted')
+    expect(() => saveDraftAnswer(draft.id, activity.questions[0].id, 'alterado', STUDENT)).toThrow(/rascunhos próprios/)
+
+    const scoring = activity.questions.map((question) => ({
+      questionId: question.id,
+      awardedPoints: question.points,
+      feedback: 'Critério atendido.',
+    }))
+    const reviewed = evaluateSubmission(draft.id, INSTRUCTOR, scoring, 'Boa análise, baseada em evidências.')
+    expect(reviewed.evaluations[0].score).toBe(10)
+    expect(() => evaluateSubmission(draft.id, INSTRUCTOR, scoring, 'Tentativa de alteração.')).toThrow(/já foi corrigida/)
+
+    const reloaded = loadAcademyState()
+    expect(reloaded.submissions.find((item) => item.id === draft.id)?.status).toBe('reviewed')
+    expect(reloaded.evaluations.find((item) => item.submissionId === draft.id)?.feedback).toBe('Boa análise, baseada em evidências.')
+    expect(reloaded.submissions.find((item) => item.id === draft.id)?.answers[activity.questions[0].id]).toContain('Fato observado')
+  })
+
+  it('creates a new immutable attempt when the instructor requests a revision', () => {
+    const activity = loadAcademyState().activities[0]
+    const originalDraft = createDraft(activity.id, STUDENT).submissions[0]
+    const sent = answerEveryQuestion(originalDraft.id)
+    const requested = requestRevision(originalDraft.id, INSTRUCTOR, 'Investigue também o resultado do bloqueio.')
+    const original = requested.submissions.find((item) => item.id === originalDraft.id)
+
+    expect(original?.status).toBe('revision_requested')
+    expect(original?.reviewFeedback).toContain('Investigue')
+    expect(requested.evaluations).toHaveLength(0)
+
+    const revised = startRevision(originalDraft.id, STUDENT)
+    const secondAttempt = revised.submissions.find((item) => item.parentSubmissionId === originalDraft.id)
+    expect(secondAttempt?.attempt).toBe(2)
+    expect(secondAttempt?.answers).toEqual(sent.submissions.find((item) => item.id === originalDraft.id)?.answers)
+    expect(secondAttempt?.snapshot).toEqual(original?.snapshot)
+    expect(loadAcademyState().submissions).toHaveLength(2)
+  })
+})

@@ -1,0 +1,124 @@
+export type UserRole = 'instructor' | 'student'
+export type LogFormat = 'json' | 'text'
+export type SubmissionStatus =
+  | 'draft'
+  | 'submitted'
+  | 'reviewed'
+  | 'revision_requested'
+
+export interface Profile {
+  id: string
+  displayName: string
+  role: UserRole
+}
+
+export interface LearningModule {
+  id: string
+  title: string
+  description: string
+  position: number
+  published: boolean
+}
+
+export interface ActivityLog {
+  id: string
+  title: string
+  format: LogFormat
+  rawContent: string
+}
+
+export interface ActivityQuestion {
+  id: string
+  prompt: string
+  points: number
+  criteria: string[]
+}
+
+export interface Activity {
+  id: string
+  version: number
+  moduleId: string
+  title: string
+  description: string
+  context: string
+  published: boolean
+  updatedAt: string
+  logs: ActivityLog[]
+  questions: ActivityQuestion[]
+}
+
+export interface ActivitySnapshot {
+  version: number
+  moduleId: string
+  title: string
+  description: string
+  context: string
+  logs: ActivityLog[]
+  questions: ActivityQuestion[]
+}
+
+export interface Submission {
+  id: string
+  activityId: string
+  studentId: string
+  attempt: number
+  parentSubmissionId: string | null
+  status: SubmissionStatus
+  snapshot: ActivitySnapshot
+  answers: Record<string, string>
+  reviewFeedback: string | null
+  createdAt: string
+  submittedAt: string | null
+  reviewedAt: string | null
+}
+
+export interface AnswerEvaluation {
+  questionId: string
+  awardedPoints: number
+  feedback: string
+}
+
+export interface Evaluation {
+  id: string
+  submissionId: string
+  score: number
+  totalPoints: number
+  feedback: string
+  answers: AnswerEvaluation[]
+  evaluatedAt: string
+}
+
+export interface AcademyEvent {
+  id: string
+  type:
+    | 'activity_created'
+    | 'activity_updated'
+    | 'draft_saved'
+    | 'submission_created'
+    | 'submission_sent'
+    | 'evaluation_created'
+    | 'revision_requested'
+  actorId: string
+  entityId: string
+  occurredAt: string
+}
+
+export interface AcademyState {
+  schemaVersion: 1
+  modules: LearningModule[]
+  activities: Activity[]
+  submissions: Submission[]
+  evaluations: Evaluation[]
+  events: AcademyEvent[]
+}
+
+export interface ActivityInput {
+  id?: string
+  moduleId: string
+  title: string
+  description: string
+  context: string
+  published: boolean
+  logs: ActivityLog[]
+  questions: ActivityQuestion[]
+}
