@@ -16,14 +16,16 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 const REAL_ADMIN_UID = 'TiWLittc21VFqIHYUp2Qjm7juwz2'
-const ADMIN_UID = 'fake-admin-emulator'
-const STUDENT_A = 'student-a'
-const STUDENT_B = 'student-b'
-const INACTIVE_STUDENT = 'student-inactive'
+const ADMIN_UID = 'demo-admin-emulator'
+const STUDENT_A = 'demo-student-a'
+const STUDENT_B = 'demo-student-b'
+const STUDENT_C = 'demo-student-c'
+const INACTIVE_STUDENT = 'demo-student-inactive'
 const PROJECT_ID = 'demo-energy-soc-academy'
 const FIXED_DATE = new Date('2025-01-01T00:00:00.000Z')
 
@@ -45,11 +47,12 @@ suite('Firestore Security Rules', () => {
   it('keeps published snapshots readable and lets an existing old-version draft submit after publishing a new version', async () => {
     const studentDb = environment.authenticatedContext(STUDENT_B).firestore()
     const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
-    const oldDraft = doc(studentDb, 'students', STUDENT_B, 'submissions', 'activity-a__1')
+    const oldDraft = doc(studentDb, 'students', STUDENT_B, 'submissions', 'demo-activity-a__1')
+    const batch = writeBatch(studentDb)
 
-    await assertSucceeds(setDoc(oldDraft, {
+    batch.set(oldDraft, {
       studentId: STUDENT_B,
-      activityId: 'activity-a',
+      activityId: 'demo-activity-a',
       versionId: 'v1',
       attemptNumber: '1',
       parentSubmissionId: null,
@@ -58,23 +61,32 @@ suite('Firestore Security Rules', () => {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
       submittedAt: null,
-    }))
-    await assertSucceeds(updateDoc(doc(adminDb, 'activities', 'activity-a'), {
+    })
+    batch.set(doc(studentDb, 'students', STUDENT_B, 'activityAccess', 'demo-activity-a__v1'), {
+      activityId: 'demo-activity-a',
+      versionId: 'v1',
+      sourceSubmissionId: oldDraft.id,
+      createdAt: serverTimestamp(),
+    })
+    await assertSucceeds(batch.commit())
+    await assertSucceeds(updateDoc(doc(adminDb, 'activities', 'demo-activity-a'), {
       currentVersion: 'v2',
       updatedAt: serverTimestamp(),
     }))
 
-    await assertSucceeds(getDoc(doc(studentDb, 'activities', 'activity-a', 'versions', 'v1')))
-    await assertSucceeds(getDoc(doc(studentDb, 'activities', 'activity-a', 'versions', 'v2')))
+    await assertSucceeds(getDoc(doc(studentDb, 'activities', 'demo-activity-a', 'versions', 'v1')))
+    await assertSucceeds(getDoc(doc(studentDb, 'activities', 'demo-activity-a', 'versions', 'v2')))
+    const otherStudentDb = environment.authenticatedContext(STUDENT_C).firestore()
+    await assertFails(getDoc(doc(otherStudentDb, 'activities', 'demo-activity-a', 'versions', 'v1')))
     await assertFails(setDoc(doc(
       studentDb,
       'students',
       STUDENT_B,
       'submissions',
-      'activity-a__2',
+      'demo-activity-a__2',
     ), {
       studentId: STUDENT_B,
-      activityId: 'activity-a',
+      activityId: 'demo-activity-a',
       versionId: 'v1',
       attemptNumber: '2',
       parentSubmissionId: null,
@@ -84,15 +96,15 @@ suite('Firestore Security Rules', () => {
       updatedAt: serverTimestamp(),
       submittedAt: null,
     }))
-    await assertSucceeds(setDoc(doc(
+    await assertFails(setDoc(doc(
       studentDb,
       'students',
       STUDENT_B,
       'submissions',
-      'activity-a__3',
+      'demo-activity-a__3',
     ), {
       studentId: STUDENT_B,
-      activityId: 'activity-a',
+      activityId: 'demo-activity-a',
       versionId: 'v2',
       attemptNumber: '3',
       parentSubmissionId: null,
@@ -103,7 +115,7 @@ suite('Firestore Security Rules', () => {
       submittedAt: null,
     }))
     await assertSucceeds(updateDoc(oldDraft, {
-      answers: { q1: 'Resposta vinculada ao snapshot v1.' },
+      answers: { 'demo-question-1': 'Resposta vinculada ao snapshot v1.' },
       updatedAt: serverTimestamp(),
     }))
     await assertSucceeds(updateDoc(oldDraft, {
@@ -111,6 +123,12 @@ suite('Firestore Security Rules', () => {
       submittedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     }))
+    await assertSucceeds(updateDoc(doc(adminDb, 'modules', 'demo-module-a'), {
+      published: false,
+      updatedAt: serverTimestamp(),
+    }))
+    await assertSucceeds(getDoc(doc(studentDb, 'activities', 'demo-activity-a', 'versions', 'v1')))
+    await assertFails(getDoc(doc(studentDb, 'activities', 'demo-activity-a', 'versions', 'v2')))
   })
 
   afterAll(async () => {
@@ -121,9 +139,9 @@ suite('Firestore Security Rules', () => {
     const db = environment.unauthenticatedContext().firestore()
 
     await assertFails(getDoc(doc(db, 'profiles', STUDENT_A)))
-    await assertFails(getDoc(doc(db, 'modules', 'module-a')))
-    await assertFails(getDoc(doc(db, 'activities', 'activity-a', 'versions', 'v1')))
-    await assertFails(setDoc(doc(db, 'students', STUDENT_A, 'submissions', 'activity-a__1'), {
+    await assertFails(getDoc(doc(db, 'modules', 'demo-module-a')))
+    await assertFails(getDoc(doc(db, 'activities', 'demo-activity-a', 'versions', 'v1')))
+    await assertFails(setDoc(doc(db, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1'), {
       studentId: STUDENT_A,
     }))
   })
@@ -144,24 +162,25 @@ suite('Firestore Security Rules', () => {
         setDoc(doc(db, 'profiles', ADMIN_UID), profile('admin')),
         setDoc(doc(db, 'profiles', STUDENT_A), profile('student')),
         setDoc(doc(db, 'profiles', STUDENT_B), profile('student')),
+        setDoc(doc(db, 'profiles', STUDENT_C), profile('student')),
         setDoc(doc(db, 'profiles', INACTIVE_STUDENT), profile('student', false)),
-        setDoc(doc(db, 'modules', 'module-a'), {
+        setDoc(doc(db, 'modules', 'demo-module-a'), {
           title: 'Investigação fictícia',
           description: 'Módulo de teste.',
           position: 0,
           published: true,
           updatedAt: FIXED_DATE,
         }),
-        setDoc(doc(db, 'activities', 'activity-a'), {
-          moduleId: 'module-a',
+        setDoc(doc(db, 'activities', 'demo-activity-a'), {
+          moduleId: 'demo-module-a',
           title: 'Atividade fictícia',
           description: 'Atividade usada somente em testes.',
           published: true,
           currentVersion: 'v1',
           updatedAt: FIXED_DATE,
         }),
-        setDoc(doc(db, 'activities', 'activity-a', 'versions', 'v1'), {
-          moduleId: 'module-a',
+        setDoc(doc(db, 'activities', 'demo-activity-a', 'versions', 'v1'), {
+          moduleId: 'demo-module-a',
           title: 'Atividade fictícia',
           description: 'Versão publicada.',
           context: 'Contexto inventado para o Emulator.',
@@ -169,11 +188,12 @@ suite('Firestore Security Rules', () => {
           version: 1,
           logs: [],
           questionPrompts: ['Qual evidência foi observada?'],
-          questionIds: ['q1'],
+          questionIds: ['demo-question-1'],
+          questionPoints: [10],
           createdAt: FIXED_DATE,
         }),
-        setDoc(doc(db, 'activities', 'activity-a', 'versions', 'v2'), {
-          moduleId: 'module-a',
+        setDoc(doc(db, 'activities', 'demo-activity-a', 'versions', 'v2'), {
+          moduleId: 'demo-module-a',
           title: 'Atividade fictícia',
           description: 'Nova versão publicada.',
           context: 'Contexto inventado para o Emulator.',
@@ -181,23 +201,32 @@ suite('Firestore Security Rules', () => {
           version: 2,
           logs: [],
           questionPrompts: ['Qual evidência foi observada na nova versão?'],
-          questionIds: ['q2'],
+          questionIds: ['demo-question-2'],
+          questionPoints: [10],
           createdAt: FIXED_DATE,
         }),
-        setDoc(doc(db, 'activities', 'activity-a', 'answerKeys', 'v1'), {
-          criteria: { q1: ['Critério privado de exemplo'] },
+        setDoc(doc(db, 'activities', 'demo-activity-a', 'answerKeys', 'v1'), {
+          criteria: { 'demo-question-1': ['Critério privado de exemplo'] },
+          points: { 'demo-question-1': 10 },
+          totalPoints: 10,
         }),
-        setDoc(doc(db, 'students', STUDENT_A, 'submissions', 'activity-a__1'), {
+        setDoc(doc(db, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1'), {
           studentId: STUDENT_A,
-          activityId: 'activity-a',
+          activityId: 'demo-activity-a',
           versionId: 'v1',
           attemptNumber: '1',
           parentSubmissionId: null,
           status: 'submitted',
-          answers: { q1: 'Resposta fictícia.' },
+          answers: { 'demo-question-1': 'Resposta fictícia.' },
           createdAt: FIXED_DATE,
           updatedAt: FIXED_DATE,
           submittedAt: FIXED_DATE,
+        }),
+        setDoc(doc(db, 'students', STUDENT_A, 'activityAccess', 'demo-activity-a__v1'), {
+          activityId: 'demo-activity-a',
+          versionId: 'v1',
+          sourceSubmissionId: 'demo-activity-a__1',
+          createdAt: FIXED_DATE,
         }),
       ])
     })
@@ -207,18 +236,85 @@ suite('Firestore Security Rules', () => {
     const db = environment.authenticatedContext(STUDENT_A).firestore()
     await assertSucceeds(getDoc(doc(db, 'profiles', STUDENT_A)))
     await assertFails(getDoc(doc(db, 'profiles', STUDENT_B)))
-    await assertSucceeds(getDoc(doc(db, 'activities', 'activity-a', 'versions', 'v1')))
-    await assertFails(getDoc(doc(db, 'activities', 'activity-a', 'answerKeys', 'v1')))
+    await assertSucceeds(getDoc(doc(db, 'activities', 'demo-activity-a', 'versions', 'v1')))
+    await assertFails(getDoc(doc(db, 'activities', 'demo-activity-a', 'answerKeys', 'v1')))
     await assertFails(
-      getDoc(doc(db, 'students', STUDENT_B, 'submissions', 'activity-a__1')),
+      getDoc(doc(db, 'students', STUDENT_B, 'submissions', 'demo-activity-a__1')),
     )
-    await assertFails(setDoc(doc(db, 'activities', 'activity-a', 'answerKeys', 'v2'), {
-      criteria: { q2: ['Critério criado sem autorização'] },
+    await assertFails(setDoc(doc(db, 'activities', 'demo-activity-a', 'answerKeys', 'v2'), {
+      criteria: { 'demo-question-2': ['Critério criado sem autorização'] },
     }))
-    await assertFails(updateDoc(doc(db, 'activities', 'activity-a', 'answerKeys', 'v1'), {
-      criteria: { q1: ['Critério alterado sem autorização'] },
+    await assertFails(updateDoc(doc(db, 'activities', 'demo-activity-a', 'answerKeys', 'v1'), {
+      criteria: { 'demo-question-1': ['Critério alterado sem autorização'] },
     }))
-    await assertFails(deleteDoc(doc(db, 'activities', 'activity-a', 'answerKeys', 'v1')))
+    await assertFails(deleteDoc(doc(db, 'activities', 'demo-activity-a', 'answerKeys', 'v1')))
+  })
+
+  it("does not let a student claim another student's historical activity access", async () => {
+    const db = environment.authenticatedContext(STUDENT_C).firestore()
+    await assertFails(setDoc(doc(
+      db,
+      'students',
+      STUDENT_C,
+      'activityAccess',
+      'demo-activity-a__v1',
+    ), {
+      activityId: 'demo-activity-a',
+      versionId: 'v1',
+      sourceSubmissionId: 'demo-activity-a__1',
+      createdAt: serverTimestamp(),
+    }))
+    await assertFails(getDoc(doc(db, 'activities', 'demo-activity-a', 'versions', 'v1')))
+  })
+
+  it('lets the admin publish an immutable version with a private answer key', async () => {
+    const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
+    const studentDb = environment.authenticatedContext(STUDENT_A).firestore()
+    const batch = writeBatch(adminDb)
+    batch.set(doc(adminDb, 'modules', 'demo-module-new'), {
+      title: 'Novo módulo fictício',
+      description: 'Conteúdo de teste.',
+      position: 3,
+      published: true,
+      updatedAt: serverTimestamp(),
+    })
+    batch.set(doc(adminDb, 'activities', 'demo-activity-new'), {
+      moduleId: 'demo-module-new',
+      title: 'Atividade publicada pelo admin',
+      description: 'Atividade fictícia criada no Emulator.',
+      published: true,
+      currentVersion: 'v1',
+      updatedAt: serverTimestamp(),
+    })
+    batch.set(doc(adminDb, 'activities', 'demo-activity-new', 'versions', 'v1'), {
+      moduleId: 'demo-module-new',
+      title: 'Atividade publicada pelo admin',
+      description: 'Snapshot imutável.',
+      context: 'Contexto inventado.',
+      published: true,
+      version: 1,
+      logs: [{
+        id: 'demo-log-new',
+        title: 'evento-ficticio.json',
+        format: 'json',
+        rawContent: '{"event":"blocked"}',
+      }],
+      questionIds: ['demo-question-new'],
+      questionPrompts: ['Qual ação ocorreu?'],
+      questionPoints: [10],
+      createdAt: serverTimestamp(),
+    })
+    batch.set(doc(adminDb, 'activities', 'demo-activity-new', 'answerKeys', 'v1'), {
+      criteria: { 'demo-question-new': ['Cita o evento inventado.'] },
+      points: { 'demo-question-new': 10 },
+      totalPoints: 10,
+    })
+    await assertSucceeds(batch.commit())
+    await assertSucceeds(getDoc(doc(studentDb, 'activities', 'demo-activity-new', 'versions', 'v1')))
+    await assertFails(getDoc(doc(studentDb, 'activities', 'demo-activity-new', 'answerKeys', 'v1')))
+    await assertFails(updateDoc(doc(adminDb, 'activities', 'demo-activity-new', 'versions', 'v1'), {
+      title: 'Tentativa de alterar snapshot publicado.',
+    }))
   })
 
   it('restricts profile administration and content access to the configured admin UID', async () => {
@@ -226,12 +322,12 @@ suite('Firestore Security Rules', () => {
     const studentDb = environment.authenticatedContext(STUDENT_A).firestore()
 
     await assertSucceeds(getDocs(collection(adminDb, 'profiles')))
-    await assertSucceeds(getDoc(doc(adminDb, 'activities', 'activity-a', 'answerKeys', 'v1')))
-    await assertFails(updateDoc(doc(adminDb, 'activities', 'activity-a', 'answerKeys', 'v1'), {
-      criteria: { q1: ['Critério alterado pelo administrador'] },
+    await assertSucceeds(getDoc(doc(adminDb, 'activities', 'demo-activity-a', 'answerKeys', 'v1')))
+    await assertFails(updateDoc(doc(adminDb, 'activities', 'demo-activity-a', 'answerKeys', 'v1'), {
+      criteria: { 'demo-question-1': ['Critério alterado pelo administrador'] },
     }))
-    await assertFails(deleteDoc(doc(adminDb, 'activities', 'activity-a', 'answerKeys', 'v1')))
-    await assertSucceeds(setDoc(doc(adminDb, 'profiles', 'new-student'), {
+    await assertFails(deleteDoc(doc(adminDb, 'activities', 'demo-activity-a', 'answerKeys', 'v1')))
+    await assertSucceeds(setDoc(doc(adminDb, 'profiles', 'demo-new-student'), {
       displayName: 'Novo aluno fictício',
       role: 'student',
       active: true,
@@ -242,7 +338,7 @@ suite('Firestore Security Rules', () => {
       active: false,
       updatedAt: serverTimestamp(),
     }))
-    await assertFails(getDoc(doc(studentDb, 'modules', 'module-a')))
+    await assertFails(getDoc(doc(studentDb, 'modules', 'demo-module-a')))
     await assertFails(updateDoc(doc(studentDb, 'profiles', STUDENT_A), {
       role: 'admin',
       updatedAt: serverTimestamp(),
@@ -255,7 +351,7 @@ suite('Firestore Security Rules', () => {
       updatedAt: serverTimestamp(),
     }))
     await assertFails(
-      setDoc(doc(studentDb, 'profiles', 'new-student'), {
+      setDoc(doc(studentDb, 'profiles', 'demo-new-student'), {
         displayName: 'Conta não autorizada',
         role: 'student',
         active: true,
@@ -268,9 +364,9 @@ suite('Firestore Security Rules', () => {
   it('denies inactive accounts and prevents students from creating their own profiles', async () => {
     const db = environment.authenticatedContext(INACTIVE_STUDENT).firestore()
 
-    await assertFails(getDoc(doc(db, 'modules', 'module-a')))
+    await assertFails(getDoc(doc(db, 'modules', 'demo-module-a')))
     await assertFails(
-      setDoc(doc(db, 'students', INACTIVE_STUDENT, 'submissions', 'activity-a__1'), {
+      setDoc(doc(db, 'students', INACTIVE_STUDENT, 'submissions', 'demo-activity-a__1'), {
         studentId: INACTIVE_STUDENT,
       }),
     )
@@ -284,35 +380,35 @@ suite('Firestore Security Rules', () => {
       active: false,
       updatedAt: serverTimestamp(),
     }))
-    await assertFails(getDoc(doc(studentDb, 'modules', 'module-a')))
+    await assertFails(getDoc(doc(studentDb, 'modules', 'demo-module-a')))
     await assertFails(getDoc(doc(
       studentDb,
       'students',
       STUDENT_A,
       'submissions',
-      'activity-a__1',
+      'demo-activity-a__1',
     )))
     await assertFails(updateDoc(doc(
       studentDb,
       'students',
       STUDENT_A,
       'submissions',
-      'activity-a__1',
+      'demo-activity-a__1',
     ), {
-      answers: { q1: 'Tentativa após desativação.' },
+      answers: { 'demo-question-1': 'Tentativa após desativação.' },
       updatedAt: serverTimestamp(),
     }))
   })
 
   it('allows a student to submit a valid draft once and then freezes it', async () => {
-    const db = environment.authenticatedContext(STUDENT_A).firestore()
-    const submission = doc(db, 'students', STUDENT_A, 'submissions', 'activity-a__2')
+    const db = environment.authenticatedContext(STUDENT_B).firestore()
+    const submission = doc(db, 'students', STUDENT_B, 'submissions', 'demo-activity-a__1')
 
     const draft = {
-      studentId: STUDENT_A,
-      activityId: 'activity-a',
+      studentId: STUDENT_B,
+      activityId: 'demo-activity-a',
       versionId: 'v1',
-      attemptNumber: '2',
+      attemptNumber: '1',
       parentSubmissionId: null,
       status: 'draft',
       answers: {},
@@ -323,15 +419,16 @@ suite('Firestore Security Rules', () => {
     await assertSucceeds(setDoc(submission, draft))
     await assertFails(setDoc(submission, draft))
     await assertSucceeds(updateDoc(submission, {
-      answers: { q1: 'Evidência fictícia coletada.' },
+      answers: { 'demo-question-1': 'Evidência fictícia coletada.' },
       updatedAt: serverTimestamp(),
     }))
-    const incompleteDraft = doc(db, 'students', STUDENT_A, 'submissions', 'activity-a__3')
+    const otherDb = environment.authenticatedContext(STUDENT_C).firestore()
+    const incompleteDraft = doc(otherDb, 'students', STUDENT_C, 'submissions', 'demo-activity-a__1')
     await assertSucceeds(setDoc(incompleteDraft, {
-      studentId: STUDENT_A,
-      activityId: 'activity-a',
+      studentId: STUDENT_C,
+      activityId: 'demo-activity-a',
       versionId: 'v1',
-      attemptNumber: '3',
+      attemptNumber: '1',
       parentSubmissionId: null,
       status: 'draft',
       answers: {},
@@ -350,19 +447,19 @@ suite('Firestore Security Rules', () => {
       updatedAt: serverTimestamp(),
     }))
     await assertFails(updateDoc(submission, {
-      answers: { q1: 'Tentativa de alteração após envio.' },
+      answers: { 'demo-question-1': 'Tentativa de alteração após envio.' },
       updatedAt: serverTimestamp(),
     }))
   })
 
   it('allows only one concurrent create for a deterministic submission ID', async () => {
-    const db = environment.authenticatedContext(STUDENT_A).firestore()
-    const submission = doc(db, 'students', STUDENT_A, 'submissions', 'activity-a__4')
+    const db = environment.authenticatedContext(STUDENT_B).firestore()
+    const submission = doc(db, 'students', STUDENT_B, 'submissions', 'demo-activity-a__1')
     const createDraft = () => setDoc(submission, {
-      studentId: STUDENT_A,
-      activityId: 'activity-a',
+      studentId: STUDENT_B,
+      activityId: 'demo-activity-a',
       versionId: 'v1',
-      attemptNumber: '4',
+      attemptNumber: '1',
       parentSubmissionId: null,
       status: 'draft',
       answers: {},
@@ -378,14 +475,14 @@ suite('Firestore Security Rules', () => {
   })
 
   it('rejects mismatched deterministic IDs, unknown question IDs, and edits to published versions', async () => {
-    const db = environment.authenticatedContext(STUDENT_A).firestore()
-    const mismatchedId = doc(db, 'students', STUDENT_A, 'submissions', 'activity-a__2')
-    const unknownQuestion = doc(db, 'students', STUDENT_A, 'submissions', 'activity-a__3')
+    const db = environment.authenticatedContext(STUDENT_B).firestore()
+    const mismatchedId = doc(db, 'students', STUDENT_B, 'submissions', 'demo-activity-a__2')
+    const unknownQuestion = doc(db, 'students', STUDENT_B, 'submissions', 'demo-activity-a__1')
     const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
 
     await assertFails(setDoc(mismatchedId, {
-      studentId: STUDENT_A,
-      activityId: 'activity-a',
+      studentId: STUDENT_B,
+      activityId: 'demo-activity-a',
       versionId: 'v1',
       attemptNumber: '1',
       parentSubmissionId: null,
@@ -396,10 +493,10 @@ suite('Firestore Security Rules', () => {
       submittedAt: null,
     }))
     await assertSucceeds(setDoc(unknownQuestion, {
-      studentId: STUDENT_A,
-      activityId: 'activity-a',
+      studentId: STUDENT_B,
+      activityId: 'demo-activity-a',
       versionId: 'v1',
-      attemptNumber: '3',
+      attemptNumber: '1',
       parentSubmissionId: null,
       status: 'draft',
       answers: {},
@@ -412,12 +509,12 @@ suite('Firestore Security Rules', () => {
       updatedAt: serverTimestamp(),
     }))
     await assertFails(
-      updateDoc(doc(adminDb, 'activities', 'activity-a', 'versions', 'v1'), {
+      updateDoc(doc(adminDb, 'activities', 'demo-activity-a', 'versions', 'v1'), {
         title: 'Versão alterada',
       }),
     )
     await assertFails(
-      deleteDoc(doc(adminDb, 'activities', 'activity-a', 'versions', 'v1')),
+      deleteDoc(doc(adminDb, 'activities', 'demo-activity-a', 'versions', 'v1')),
     )
   })
 
@@ -430,7 +527,7 @@ suite('Firestore Security Rules', () => {
       'students',
       STUDENT_A,
       'submissions',
-      'activity-a__1',
+      'demo-activity-a__1',
       'evaluation',
       'final',
     )
@@ -438,6 +535,8 @@ suite('Firestore Security Rules', () => {
       score: 8,
       totalPoints: 10,
       feedback: 'Feedback fictício.',
+      answerCount: 1,
+      revisionRequested: false,
       evaluatedAt: serverTimestamp(),
     }
 
@@ -446,7 +545,7 @@ suite('Firestore Security Rules', () => {
       'students',
       STUDENT_A,
       'submissions',
-      'activity-a__2',
+      'demo-activity-a__2',
       'evaluation',
       'final',
     ), result))
@@ -455,7 +554,7 @@ suite('Firestore Security Rules', () => {
       'students',
       STUDENT_A,
       'submissions',
-      'activity-a__1',
+      'demo-activity-a__1',
       'evaluation',
       'final',
     ), result))
@@ -467,7 +566,7 @@ suite('Firestore Security Rules', () => {
         'students',
         STUDENT_A,
         'submissions',
-        'activity-a__1',
+        'demo-activity-a__1',
         'evaluation',
         'final',
       )),
@@ -478,7 +577,7 @@ suite('Firestore Security Rules', () => {
         'students',
         STUDENT_A,
         'submissions',
-        'activity-a__1',
+        'demo-activity-a__1',
         'evaluation',
         'final',
       )),
@@ -490,7 +589,7 @@ suite('Firestore Security Rules', () => {
       'students',
       STUDENT_A,
       'submissions',
-      'activity-a__2',
+      'demo-activity-a__2',
       'evaluation',
       'final',
     ), result))
@@ -503,7 +602,7 @@ suite('Firestore Security Rules', () => {
       'students',
       STUDENT_A,
       'submissions',
-      'activity-a__1',
+      'demo-activity-a__1',
       'evaluation',
       'final',
     )
@@ -511,6 +610,8 @@ suite('Firestore Security Rules', () => {
       score: 8,
       totalPoints: 10,
       feedback: 'Avaliação fictícia.',
+      answerCount: 1,
+      revisionRequested: false,
       evaluatedAt: serverTimestamp(),
     })
 
@@ -518,5 +619,92 @@ suite('Firestore Security Rules', () => {
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
     expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1)
     await assertSucceeds(getDoc(evaluation))
+  })
+
+  it('validates private per-question scores and keeps evaluation answers immutable', async () => {
+    const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
+    const studentDb = environment.authenticatedContext(STUDENT_A).firestore()
+    const evaluation = doc(adminDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1', 'evaluation', 'final')
+    await assertSucceeds(setDoc(evaluation, {
+      score: 10,
+      totalPoints: 10,
+      feedback: 'Avaliação por questão fictícia.',
+      answerCount: 1,
+      revisionRequested: false,
+      evaluatedAt: serverTimestamp(),
+    }))
+    const answer = doc(evaluation, 'answers', 'demo-question-1')
+    await assertFails(setDoc(answer, {
+      awardedPoints: 10.1,
+      feedback: 'Pontuação além do critério privado.',
+      evaluatedAt: serverTimestamp(),
+    }))
+    await assertSucceeds(setDoc(answer, {
+      awardedPoints: 8,
+      feedback: 'Análise consistente.',
+      evaluatedAt: serverTimestamp(),
+    }))
+    await assertSucceeds(getDoc(doc(studentDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1', 'evaluation', 'final', 'answers', 'demo-question-1')))
+    await assertFails(updateDoc(answer, { awardedPoints: 10 }))
+    await assertFails(deleteDoc(answer))
+  })
+
+  it('requires an evaluated revision request before linking a new immutable attempt', async () => {
+    const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
+    const studentDb = environment.authenticatedContext(STUDENT_A).firestore()
+    const originalRef = doc(studentDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1')
+    const evaluationRef = doc(adminDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1', 'evaluation', 'final')
+    const answerRef = doc(evaluationRef, 'answers', 'demo-question-1')
+    const batch = writeBatch(adminDb)
+    batch.set(evaluationRef, {
+      score: 5,
+      totalPoints: 10,
+      feedback: 'Explique a evidência antes de concluir.',
+      answerCount: 1,
+      revisionRequested: true,
+      evaluatedAt: serverTimestamp(),
+    })
+    batch.set(answerRef, {
+      awardedPoints: 5,
+      feedback: 'A resposta precisa citar os campos do log.',
+      evaluatedAt: serverTimestamp(),
+    })
+    batch.update(originalRef, {
+      status: 'revision_requested',
+      reviewFeedback: 'Explique a evidência antes de concluir.',
+      reviewedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+    await assertSucceeds(batch.commit())
+
+    await assertSucceeds(setDoc(doc(studentDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__2'), {
+      studentId: STUDENT_A,
+      activityId: 'demo-activity-a',
+      versionId: 'v1',
+      attemptNumber: '2',
+      parentSubmissionId: 'demo-activity-a__1',
+      status: 'draft',
+      answers: { 'demo-question-1': 'Resposta copiada para revisão.' },
+      reviewFeedback: null,
+      reviewedAt: null,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      submittedAt: null,
+    }))
+    await assertFails(setDoc(doc(studentDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__3'), {
+      studentId: STUDENT_A,
+      activityId: 'demo-activity-a',
+      versionId: 'v1',
+      attemptNumber: '3',
+      parentSubmissionId: null,
+      status: 'draft',
+      answers: {},
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      submittedAt: null,
+    }))
+    const preserved = await getDoc(originalRef)
+    expect(preserved.data()?.answers).toEqual({ 'demo-question-1': 'Resposta fictícia.' })
+    expect(preserved.data()?.status).toBe('revision_requested')
   })
 })

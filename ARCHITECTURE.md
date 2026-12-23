@@ -20,32 +20,37 @@ Editar uma atividade cria uma versão seguinte. Cada tentativa guarda um snapsho
 
 Eventos locais registram criação/edição de atividades, rascunhos, envio, avaliação e solicitação de revisão. Eles ajudam a demonstrar histórico; não são trilha de auditoria inviolável.
 
-## Fase 3: fundação Firebase sem integração da interface
+## Fase 4: integração Firebase
 
-- `src/data/firebase/firebaseClient.ts`: inicialização preguiçosa do SDK com variáveis de ambiente; sem valores de projeto no repositório.
-- `src/data/firebase/authRepository.ts`: login nativo por e-mail/senha, persistência `browserLocalPersistence`, observação de sessão restaurada, leitura do perfil ativo e logout. Não exporta cadastro de usuários.
-- `firestore.rules`: autorização no Firestore; somente o UID `TiWLittc21VFqIHYUp2Qjm7juwz2` com perfil `admin` ativo tem poderes administrativos. Os testes substituem esse valor por um UID fictício em memória.
-- `firebase.json`: configuração local mínima do Firestore Emulator para testar as Rules; não seleciona projeto nem configura endpoints remotos.
-- `tests/security/firestore.rules.test.ts`: casos para autorização e isolamento, conteúdo publicado, submissões, tentativas de alteração e avaliações únicas.
+- `src/features/auth/FirebasePortal.tsx`: tela explicitamente selecionada de login, sessão, perfil ativo, navegação e dados Firebase. Não oferece cadastro público nem alterna persona.
+- `src/data/firebase/firebaseClient.ts`: inicialização preguiçosa; conexão com Emulator é opt-in, exige project ID `demo-*` e endpoints loopback.
+- `src/data/firebase/authRepository.ts`: e-mail/senha, persistência `browserLocalPersistence`, observação de sessão restaurada, leitura do perfil ativo e logout.
+- `src/data/firebase/firebaseAcademyRepository.ts`: carga e gravação do domínio no Firestore, com conversão/validação de documentos, novas versões, rascunhos, envio, avaliação por questão e revisão.
+- `src/data/repositories/academyRepository.ts`: contrato de leitura e operações consumido pela interface.
+- `firestore.rules`: somente o UID `TiWLittc21VFqIHYUp2Qjm7juwz2` com perfil `admin` ativo tem poderes administrativos; testes substituem o UID em memória.
+- `firebase.json`: portas locais de Auth e Firestore Emulator; não seleciona nem configura projeto remoto.
+- `tests/security/firestore.rules.test.ts` e `tests/integration/firebase-flow.test.ts`: isolamento, publicação, pontuação privada, revisão vinculada e fluxo Auth/Firestore com Emulator.
 
 ### Modelo Firestore
 
 - `profiles/{uid}`: `displayName`, `role` (`admin` ou `student`), `active`, `createdAt` e `updatedAt`. O documento administrativo é criado manualmente no Console; o administrador pode criar e desativar perfis de aluno, mas não promover perfis pela aplicação.
 - `modules/{moduleId}`: metadados e visibilidade do módulo.
 - `activities/{activityId}`: metadados e ponteiro para `currentVersion`.
-- `activities/{activityId}/versions/{versionId}`: snapshot publicado, imutável, com logs e arrays paralelos `questionIds`/`questionPrompts`; critérios e pontuação ficam fora desse documento.
-- `activities/{activityId}/answerKeys/{versionId}`: critérios privados; leitura e criação somente pelo administrador, sem update/delete.
-- `students/{uid}/submissions/{activityId}__{attemptNumber}`: rascunho ou envio. O caminho determinístico impede colisões de tentativas com o mesmo identificador; o aluno só acessa seu próprio ramo.
-- `students/{uid}/submissions/{submissionId}/evaluation/final`: avaliação única e imutável para a tentativa, legível pelo aluno dono e pelo administrador.
+- `activities/{activityId}/versions/{versionId}`: snapshot imutável, com logs e arrays paralelos `questionIds`, `questionPrompts` e `questionPoints`. Um rascunho de versão é legível só pelo admin.
+- `activities/{activityId}/answerKeys/{versionId}`: critérios e limites privados por questão; leitura/criação somente pelo admin, sem update/delete.
+- `students/{uid}/submissions/{activityId}__{attemptNumber}`: rascunho, envio ou estado de revisão. Tentativas usam caminho determinístico; `parentSubmissionId` é nulo na tentativa inicial e referencia a tentativa avaliada quando o instrutor pede revisão.
+- `students/{uid}/activityAccess/{activityId}__{versionId}`: marcador imutável que vincula uma versão histórica à submissão própria que a autorizou. A versão atual exige também módulo e atividade publicados.
+- `students/{uid}/submissions/{submissionId}/evaluation/final`: resumo único e imutável, legível pelo aluno dono e admin.
+- `students/{uid}/submissions/{submissionId}/evaluation/final/answers/{questionId}`: nota e feedback individuais, imutáveis e limitados pelo máximo privado daquela pergunta.
 
-A publicação de uma nova versão é feita criando um documento novo e imutável em `versions`, depois atualizando `currentVersion` no documento da atividade. Enquanto módulo e atividade estiverem publicados, alunos podem ler qualquer snapshot publicado; novos rascunhos só podem usar `currentVersion`, mas um rascunho já iniciado pode ser enviado com seu snapshot anterior. Os critérios nunca são incluídos nos documentos da versão pública.
+A publicação cria uma nova versão imutável e sua chave privada, depois atualiza `currentVersion`. Novos rascunhos exigem a versão atual e módulo/atividade publicados; tentativas antigas continuam vinculadas ao snapshot publicado que iniciaram, e somente o aluno dono de uma submissão pode ler sua versão histórica. O marcador de acesso não pode ser alterado/excluído e sua criação é validada contra submissão própria no Rules. Revisão cria uma nova tentativa somente a partir de submissão avaliada com revisão solicitada; a tentativa e avaliação anteriores não são sobrescritas. Pontos máximos são públicos para explicar a avaliação, mas critérios/gabaritos nunca são enviados ao aluno.
 
 `src/data/firebase/firestoreModel.ts` define os tipos dos documentos e `submissionDocumentId` aplica a mesma forma determinística validada pelas Rules.
 
-As Rules validam UID/identidade, perfil ativo, formato e campos permitidos, IDs determinísticos, referência à versão publicada, chaves de resposta pertencentes às perguntas publicadas, transição rascunho→enviado e criação única da avaliação. Como Rules não oferecem iteração geral sobre valores de um mapa com chaves dinâmicas, a validação de chaves/completude não prova que cada valor em `answers` seja uma string ou tenha conteúdo apropriado; isso permanece uma validação do cliente, não um controle forte do servidor.
+As Rules validam UID/identidade, perfil ativo, campos permitidos, IDs determinísticos, referência ao snapshot, transição rascunho→envio, avaliação única e nota individual até o máximo privado. Como Rules não oferecem iteração geral sobre mapas/listas dinâmicos, não provam que valores das respostas sejam textos não vazios nem que o resumo agregado corresponda matematicamente à soma das notas individuais; validações de conteúdo e cálculo agregado também são feitas no cliente autenticado. Não há servidor privilegiado nesta fase.
 
 ## Limites e evolução
 
-O seletor aluno/instrutor alterna apenas a visualização de demonstração. A camada Firebase não foi ligada à UI, não possui configuração de projeto remoto e não foi implantada. Não há Cloud Functions, Admin SDK no frontend ou autenticação personalizada.
+A demonstração local e o portal Firebase são modos separados; falhas Firebase nunca carregam dados de `localStorage`. O frontend Firebase permanece desativado até o usuário escolhê-lo e configurar `VITE_FIREBASE_*`. Configuração real, criação de contas no Auth Console, deploy e publicação de Rules não fazem parte deste worktree. Não há Cloud Functions, Admin SDK no frontend ou autenticação personalizada.
 
 Eventos e histórico produzidos por clientes não constituem trilha de auditoria inviolável. Um administrador autorizado pode alterar perfis, conteúdo e avaliações permitidos pelas Rules; não há serviço privilegiado append-only que prove autoria ou ordem dos atos. Firebase Auth e Security Rules não substituem retenção/auditoria confiável. Esta fase não configura nem acessa Supabase.

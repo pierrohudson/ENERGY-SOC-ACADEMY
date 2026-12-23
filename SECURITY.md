@@ -19,29 +19,26 @@
 
 Essas proteções evitam alterações acidentais via interface, não adulteração deliberada por DevTools ou edição do armazenamento.
 
-## Fundação Firebase da Fase 3 (não conectada à interface)
+## Integração Firebase da Fase 4
 
-- O login previsto usa somente Firebase Auth nativo por e-mail/senha; a persistência local do SDK mantém e restaura a sessão no navegador, e `signOutCurrentUser` encerra a sessão.
-- Não há cadastro público, username/PIN, links de acesso por e-mail, autenticação personalizada, Cloud Functions ou Admin SDK no frontend. Contas são criadas manualmente no Firebase Console.
-- Cada conta exige `profiles/{uid}` ativo e previamente autorizado. O administrador provisiona perfis de alunos e pode desativá-los. A autenticação sozinha não concede leitura de conteúdo ou submissão.
-- `firestore.rules` nega por padrão; aluno só acessa conteúdo publicado e seu próprio perfil/submissões/avaliações. Snapshots de versões publicadas continuam legíveis após versões novas; apenas novos rascunhos exigem a versão atual, enquanto rascunhos existentes podem ser enviados com o snapshot original. O documento com critérios de resposta é separado e inacessível a alunos. Versões publicadas, submissões enviadas e avaliações são imutáveis pelas regras.
-- O UID administrativo `TiWLittc21VFqIHYUp2Qjm7juwz2` está configurado literalmente nas Rules. O perfil correspondente ainda precisa ser provisionado como `admin` ativo no Console; os testes substituem o UID em memória por `fake-admin-emulator`.
-- Regras de perfis e documentos são controles do Firestore, não da UI. A camada de autenticação Firebase é um módulo isolado e ainda não é usada pela aplicação, que segue sendo a demonstração local.
+- A opção Firebase é explícita; o portal usa Auth e-mail/senha, sessão persistente, logout e perfil Firestore ativo para obter o role. Não há cadastro público, username/PIN, autenticação customizada, Cloud Functions ou Admin SDK no frontend. Contas são provisionadas manualmente.
+- A persona/role Firebase não é selecionável na UI. Firestore Rules, não o frontend, decidem acesso. O UID admin `TiWLittc21VFqIHYUp2Qjm7juwz2` precisa ter perfil `admin` ativo provisionado; testes o substituem por `demo-admin-emulator` em memória.
+- Alunos leem módulos e versões atuais publicados, além de versões históricas vinculadas às próprias submissões por marcadores imutáveis validados pelas Rules; não leem versões ocultas de outros alunos nem `answerKeys`. Critérios e máximos privados ficam na chave da versão. Pontos máximos de cada pergunta são públicos para exibição.
+- Tentativas submetidas e avaliações são imutáveis. A revisão do admin cria avaliação e estado `revision_requested` atomicamente. Uma nova tentativa exige referência a uma tentativa avaliada com revisão solicitada; a tentativa original, suas respostas e avaliação permanecem.
+- Notas/comentários por questão são documentos imutáveis limitados pelo máximo no `answerKeys` privado. A UI deriva a média e resumo; Rules não conseguem iterar para provar que o total agregado corresponde à soma das notas, nem tipar conteúdo em todos os valores dinâmicos de `answers`. Não usar esses controles como validação semântica ou trilha de auditoria.
+- O modo local permanece isolado e pode ser inspecionado/alterado pelo usuário do navegador; erros Firebase nunca ativam `localStorage` como fallback.
 
 ### Limites da validação e auditoria
 
-- Pré-requisitos verificados neste Windows: Node.js `v24.21.0`, npm `12.2.0`; Firebase CLI e Java ausentes. O Firestore Emulator requer Node.js 22+, Firebase CLI mínimo 8.14.0 e JDK 25+; Docker não é requisito. Nenhuma infraestrutura foi instalada.
-- Os testes em `tests/security/firestore.rules.test.ts` exercitam o Emulator, mas não foram executados nesta máquina porque Firebase CLI e Java não estão disponíveis. Não se declara as Rules validadas em runtime; após disponibilizar os pré-requisitos manualmente, rode `firebase emulators:exec --project demo-energy-soc-academy --only firestore "npm run test:security"` em PowerShell na raiz do worktree.
-- O workflow `.github/workflows/firebase-validation.yml` automatiza typecheck, unit tests por configuração explícita, Rules no Emulator, zero testes ignorados e build em push à branch da Fase 3 ou `workflow_dispatch`. Usa Ubuntu hospedado, Node 24, Eclipse Temurin JDK 25 e Firebase CLI `16.0.1`; permissão `contents: read`, sem secrets nem login. A suíte dedicada falha quando não encontra `FIRESTORE_EMULATOR_HOST`.
-- Rules verificam os IDs de pergunta permitidos e se uma tentativa enviada inclui todas as chaves esperadas, mas não conseguem iterar e tipar cada valor em um mapa de respostas com chaves dinâmicas. Validar que cada valor é texto fica limitado ao cliente neste modelo; não use isso como garantia de sanitização ou conteúdo.
+- A validação solicitada roda somente no GitHub Actions: unit tests, Rules no Firestore Emulator e integração Auth + Firestore Emulator. A CLI está fixada em `16.0.1`; Node 24 e JDK 25 são configurados pelo workflow. Relatórios falham caso existam testes skipped/todo.
+- O workflow usa somente projeto e dados fictícios `demo-energy-soc-academy`, IDs `demo-*`, configuração Firebase Web fake e endpoints loopback. Não precisa de secrets, login Firebase nem acesso remoto; ambos os Emulators são obrigatórios para as respectivas suítes.
+- A UI valida resposta completa e texto localmente; Rules restringem as chaves às perguntas publicadas e o admin não pode criar nota individual acima do limite privado. Rules não provam que respostas sejam strings não vazias nem que soma/score agregado corresponda exatamente às respostas individuais.
 - Sem Cloud Functions/Admin SDK, os registros criados por clientes não formam auditoria inviolável. Eventos client-side podem ser falsificados/omitidos pelo próprio cliente; administradores podem alterar dados que as Rules autorizam. Para evidência auditável ou checagens server-side mais fortes seria necessário outro escopo aprovado.
-- Nenhum projeto remoto foi selecionado, configurado ou implantado. `firebase.json` serve apenas ao Emulator; nenhum plano pago é necessário para executar a configuração local pretendida. Esta fase não habilita Blaze ou serviços pagos.
+- Este worktree não acessa ou altera o projeto remoto, não publica Rules, não configura Actions Variables, não faz deploy Pages e não habilita Blaze. Firebase.json configura apenas os Emulators; os testes e o uso de Auth/Firestore em ambiente futuro devem permanecer no Spark.
 
 ## Antes de produção
 
-- Provisionar o perfil do UID administrativo como `admin` ativo no Console e só publicar Rules após aprovação explícita.
-- Para publicar após aprovação, selecionar o projeto autorizado no Firebase Console, abrir **Firestore Database → Rules**, copiar o conteúdo de `firestore.rules` com o UID real configurado, revisar e então publicar. Nenhuma publicação foi feita nesta fase.
-- Integrar autenticação e repositórios Firebase à interface em uma fase futura; a persona e o papel não podem ser escolhidos pelo cliente.
-- Executar a suíte do Emulator, revisar regras no projeto real autorizado e testar fluxos com identidades distintas antes de uso multiusuário.
+- Configurar as quatro `VITE_FIREBASE_*` como Actions Variables, nunca valores privilegiados; provisionar Auth users, admin e módulos manualmente no Console.
+- Revisar Rules e fluxo no Emulator antes de qualquer publicação/deploy explícitos. Esta fase não publicou Rules nem Pages.
 - Planejar auditoria confiável, política de retenção e validação de dados fora do cliente, se e quando aprovadas.
 - Não ativar Blaze, implantar regras nem configurar serviços remotos nesta fase.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 — Fase 4 Firebase
+
+- Integrado portal Firebase explicitamente selecionado com Auth e-mail/senha, sessão persistente, logout e perfil/role ativo; sem cadastro público e sem fallback para `localStorage`.
+- Integrados módulos, atividades com versões imutáveis, logs JSON/TXT, perguntas públicas e critérios privados, rascunhos, envios, correção, avaliação por questão, revisão vinculada e histórico individual.
+- Estendidas Firestore Rules e tipos para pontuação privada por pergunta, avaliações imutáveis e revisões somente a partir de tentativa avaliada e revisão solicitada; tentativas antigas permanecem preservadas.
+- Restringida leitura de versões históricas a alunos com submissão própria vinculada por marcador imutável, sem expor conteúdo de atividades ocultas de outros alunos.
+- Adicionados testes de publicação/admin, isolamento, Auth + Firestore Emulator e fluxo aluno/admin com dados e projeto `demo-*`.
+- Preparada base Vite para `/ENERGY-SOC-ACADEMY/` no GitHub Actions; workflow de validação da Fase 4 exige suites unitária, Security Rules e integração sem skips, typecheck e build.
+- Nenhum `.env.local` foi criado, nenhum Firebase remoto ou serviço pago foi acessado/configurado, Rules não foram publicadas e GitHub Pages não foi implantado.
+
 ## 0.3.0 — Fase 3 Firebase
 
 - Adicionada fundação modular Firebase Auth por e-mail/senha, sessão persistente no navegador, logout e exigência de perfil Firestore previamente autorizado e ativo; sem cadastro público.

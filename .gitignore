@@ -2,6 +2,7 @@ node_modules/
 dist/
 coverage/
 security-test-results.json
+integration-test-results.json
 .env
 .env.*
 !.env.example

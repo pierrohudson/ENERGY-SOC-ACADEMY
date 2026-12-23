@@ -22,9 +22,9 @@ if (totalTests === 0) {
 }
 if (report.numFailedTests !== 0 || skippedTests !== 0 || nonPassing.length !== 0) {
   console.error(
-    `Security test report invalid: ${totalTests} total, ${report.numFailedTests} failed, ${skippedTests} skipped/todo.`,
+    `Emulator test report invalid: ${totalTests} total, ${report.numFailedTests} failed, ${skippedTests} skipped/todo.`,
   )
   process.exitCode = 1
 } else {
-  console.log(`Security test report verified: ${totalTests} tests passed; none failed or skipped.`)
+  console.log(`Emulator test report verified: ${totalTests} tests passed; none failed or skipped.`)
 }

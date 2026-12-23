@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - pierrohudson-energy-soc-academy-firebase-fase-3
+      - pierrohudson-energy-soc-academy-firebase-fase-4
 
 permissions:
   contents: read
@@ -47,5 +47,27 @@ jobs:
             "npm run test:security:ci"
           node scripts/assert-vitest-report.mjs security-test-results.json
 
+      - name: Run Auth and Firestore integration tests in the Emulators
+        env:
+          VITE_FIREBASE_API_KEY: fake-api-key
+          VITE_FIREBASE_AUTH_DOMAIN: localhost
+          VITE_FIREBASE_PROJECT_ID: demo-energy-soc-academy
+          VITE_FIREBASE_APP_ID: demo-app-id
+          VITE_FIREBASE_USE_EMULATORS: 'true'
+          VITE_FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+          VITE_FIREBASE_FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+        run: |
+          npx --yes firebase-tools@16.0.1 emulators:exec \
+            --project demo-energy-soc-academy \
+            --only auth,firestore \
+            "npm run test:integration:ci"
+          node scripts/assert-vitest-report.mjs integration-test-results.json
+
       - name: Build
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_USE_EMULATORS: 'false'
         run: npm run build

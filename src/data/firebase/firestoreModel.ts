@@ -1,7 +1,11 @@
 import type { Timestamp } from 'firebase/firestore'
 
 export type FirebaseRole = 'admin' | 'student'
-export type FirebaseSubmissionStatus = 'draft' | 'submitted'
+export type FirebaseSubmissionStatus =
+  | 'draft'
+  | 'submitted'
+  | 'reviewed'
+  | 'revision_requested'
 
 export interface FirestoreProfileDocument {
   displayName: string
@@ -33,7 +37,7 @@ export interface FirestoreActivityVersionDocument {
   title: string
   description: string
   context: string
-  published: true
+  published: boolean
   version: number
   logs: Array<{
     id: string
@@ -43,11 +47,14 @@ export interface FirestoreActivityVersionDocument {
   }>
   questionIds: string[]
   questionPrompts: string[]
+  questionPoints: number[]
   createdAt: Timestamp
 }
 
 export interface FirestoreAnswerKeyDocument {
   criteria: Record<string, string[]>
+  points: Record<string, number>
+  totalPoints: number
 }
 
 export interface FirestoreSubmissionDocument {
@@ -55,9 +62,11 @@ export interface FirestoreSubmissionDocument {
   activityId: string
   versionId: string
   attemptNumber: string
-  parentSubmissionId: null
+  parentSubmissionId: string | null
   status: FirebaseSubmissionStatus
   answers: Record<string, string>
+  reviewFeedback?: string | null
+  reviewedAt?: Timestamp | null
   createdAt: Timestamp
   updatedAt: Timestamp
   submittedAt: Timestamp | null
@@ -66,6 +75,14 @@ export interface FirestoreSubmissionDocument {
 export interface FirestoreEvaluationDocument {
   score: number
   totalPoints: number
+  feedback: string
+  answerCount?: number
+  revisionRequested?: boolean
+  evaluatedAt: Timestamp
+}
+
+export interface FirestoreAnswerEvaluationDocument {
+  awardedPoints: number
   feedback: string
   evaluatedAt: Timestamp
 }

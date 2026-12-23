@@ -1,0 +1,187 @@
+import { readFile } from 'node:fs/promises'
+import { cwd, env } from 'node:process'
+import { resolve } from 'node:path'
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing'
+import {
+  createUserWithEmailAndPassword,
+  deleteUser,
+  signOut,
+  type User,
+} from 'firebase/auth'
+import { doc, getDoc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { signInWithEmailPassword } from '../../src/data/firebase/authRepository'
+import { FirebaseAcademyRepository } from '../../src/data/firebase/firebaseAcademyRepository'
+import { getFirebaseClient } from '../../src/data/firebase/firebaseClient'
+
+const REAL_ADMIN_UID = 'TiWLittc21VFqIHYUp2Qjm7juwz2'
+const ADMIN_UID = 'demo-admin-emulator'
+const PROJECT_ID = 'demo-energy-soc-academy'
+
+describe('Firebase Auth + Firestore Emulator flow', () => {
+  let environment: RulesTestEnvironment
+  let student: User | undefined
+  let repository: FirebaseAcademyRepository
+
+  beforeAll(async () => {
+    if (!env.FIRESTORE_EMULATOR_HOST || !env.FIREBASE_AUTH_EMULATOR_HOST) {
+      throw new Error('Os testes de integração exigem Auth e Firestore Emulator.')
+    }
+    const sourceRules = await readFile(resolve(cwd(), 'firestore.rules'), 'utf8')
+    environment = await initializeTestEnvironment({
+      projectId: PROJECT_ID,
+      firestore: { rules: sourceRules.split(REAL_ADMIN_UID).join(ADMIN_UID) },
+    })
+    const { auth } = getFirebaseClient()
+    const createdStudent = (await createUserWithEmailAndPassword(
+      auth,
+      'demo-student@example.test',
+      'demo-password-only-for-emulator',
+    )).user
+    student = createdStudent
+    repository = new FirebaseAcademyRepository(createdStudent.uid, 'student')
+
+    await environment.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore()
+      await Promise.all([
+        setDoc(doc(db, 'profiles', ADMIN_UID), {
+          displayName: 'Instrutor Emulator',
+          role: 'admin',
+          active: true,
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(db, 'profiles', createdStudent.uid), {
+          displayName: 'Aluno Emulator',
+          role: 'student',
+          active: true,
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(db, 'modules', 'demo-module-emulator'), {
+          title: 'Investigação de eventos fictícios',
+          description: 'Módulo isolado do Emulator.',
+          position: 1,
+          published: true,
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(db, 'activities', 'demo-activity-emulator'), {
+          moduleId: 'demo-module-emulator',
+          title: 'Evento de treinamento fictício',
+          description: 'Atividade exclusiva do Emulator.',
+          published: true,
+          currentVersion: 'v1',
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(db, 'activities', 'demo-activity-emulator', 'versions', 'v1'), {
+          moduleId: 'demo-module-emulator',
+          title: 'Evento de treinamento fictício',
+          description: 'Snapshot publicado no Emulator.',
+          context: 'Contexto inventado para teste de integração.',
+          published: true,
+          version: 1,
+          logs: [{
+            id: 'demo-log-emulator',
+            title: 'evento-ficticio.json',
+            format: 'json',
+            rawContent: '{"event":"blocked","source":"192.0.2.45"}',
+          }],
+          questionIds: ['demo-question-emulator'],
+          questionPrompts: ['Qual ação foi registrada no evento?'],
+          questionPoints: [10],
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(db, 'activities', 'demo-activity-emulator', 'answerKeys', 'v1'), {
+          criteria: { 'demo-question-emulator': ['Identifica o bloqueio sem inferir comprometimento.'] },
+          points: { 'demo-question-emulator': 10 },
+          totalPoints: 10,
+        }),
+      ])
+    })
+  })
+
+  afterAll(async () => {
+    if (student) await deleteUser(student)
+    else await signOut(getFirebaseClient().auth)
+    await environment?.cleanup()
+  })
+
+  it('authenticates, isolates private criteria, submits a draft, reviews it, and starts a linked revision', async () => {
+    await signOut(getFirebaseClient().auth)
+    const session = await signInWithEmailPassword('demo-student@example.test', 'demo-password-only-for-emulator')
+    expect(session.profile.role).toBe('student')
+    expect(session.profile.active).toBe(true)
+
+    let state = await repository.load()
+    expect(state.modules.map((item) => item.id)).toEqual(['demo-module-emulator'])
+    expect(state.activities).toHaveLength(1)
+    expect(state.activities[0].questions[0].criteria).toEqual([])
+    expect(JSON.stringify(state)).not.toContain('Identifica o bloqueio sem inferir comprometimento.')
+    await assertFails(getDoc(doc(
+      getFirebaseClient().firestore,
+      'activities', 'demo-activity-emulator',
+      'answerKeys', 'v1',
+    )))
+
+    state = await repository.createDraft('demo-activity-emulator', session.user.uid)
+    const draft = state.submissions.find((item) => item.status === 'draft')
+    expect(draft?.attempt).toBe(1)
+    expect(draft?.parentSubmissionId).toBeNull()
+    state = await repository.saveDraftAnswers(
+      draft!.id,
+      { 'demo-question-emulator': 'O evento registra que a conexão foi bloqueada.' },
+      session.user.uid,
+      true,
+    )
+    expect(state.submissions.find((item) => item.id === draft?.id)?.status).toBe('submitted')
+
+    const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
+    const studentDb = environment.authenticatedContext(session.user.uid).firestore()
+    const submissionRef = doc(adminDb, 'students', session.user.uid, 'submissions', draft!.id)
+    const evaluationRef = doc(submissionRef, 'evaluation', 'final')
+    const batch = writeBatch(adminDb)
+    batch.set(evaluationRef, {
+      score: 9,
+      totalPoints: 10,
+      feedback: 'Boa leitura da evidência.',
+      answerCount: 1,
+      revisionRequested: true,
+      evaluatedAt: serverTimestamp(),
+    })
+    batch.set(doc(evaluationRef, 'answers', 'demo-question-emulator'), {
+      awardedPoints: 9,
+      feedback: 'Citou a ação observada.',
+      evaluatedAt: serverTimestamp(),
+    })
+    batch.update(submissionRef, {
+      status: 'revision_requested',
+      reviewFeedback: 'Inclua a limitação do evento na conclusão.',
+      reviewedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+    await assertSucceeds(batch.commit())
+    await assertSucceeds(getDoc(doc(
+      studentDb,
+      'students', session.user.uid,
+      'submissions', draft!.id,
+      'evaluation', 'final',
+    )))
+
+    state = await repository.load()
+    const evaluation = state.evaluations.find((item) => item.submissionId === draft?.id)
+    expect(evaluation?.score).toBe(9)
+    expect(evaluation?.answers[0].feedback).toBe('Citou a ação observada.')
+    state = await repository.startRevision(draft!.id, session.user.uid)
+    const revision = state.submissions.find((item) => item.parentSubmissionId === draft?.id)
+    expect(revision?.attempt).toBe(2)
+    expect(revision?.answers['demo-question-emulator']).toBe('O evento registra que a conexão foi bloqueada.')
+    expect(state.submissions.find((item) => item.id === draft?.id)?.answers).toEqual({
+      'demo-question-emulator': 'O evento registra que a conexão foi bloqueada.',
+    })
+  })
+})

@@ -127,6 +127,7 @@ h1, h2, h3, p { margin-top: 0; }
 .welcome-subtitle { margin: 0; color: var(--muted); font-size: 12px; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 38px; padding: 0 14px; border: 1px solid transparent; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; transition: transform .16s ease, background .16s ease; }
 .button:hover { transform: translateY(-1px); }
+.button:disabled, .icon-button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
 .button-primary { color: #fff; background: #087f9d; box-shadow: 0 4px 10px rgb(6 131 159 / 15%); }
 .button-primary:hover { background: #066e89; }
 .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -199,6 +200,18 @@ h1, h2, h3, p { margin-top: 0; }
 .placeholder-page > p { max-width: 500px; color: var(--muted); font-size: 12px; line-height: 1.7; }
 .placeholder-note { display: flex; align-items: center; gap: 8px; margin-top: 28px; padding-top: 15px; border-top: 1px solid var(--border); color: var(--muted); font-size: 10px; }
 .placeholder-note svg { color: var(--accent-deep); }
+.firebase-mode-pill { color: #176f5d; background: color-mix(in srgb, #30a87d 8%, var(--surface)); }
+.firebase-login-wrap { display: grid; flex: 1; align-content: center; }
+.firebase-login-panel { width: min(570px, 100%); margin: 0 auto; padding: 30px; }
+.firebase-login-panel h1 { margin: 10px 0; color: var(--text-strong); font-size: 27px; letter-spacing: -.8px; }
+.firebase-login-panel > p { max-width: 470px; color: var(--muted); font-size: 11px; line-height: 1.65; }
+.firebase-login-form { display: grid; gap: 14px; margin-top: 21px; }
+.firebase-login-form .button { justify-self: start; min-width: 120px; }
+.firebase-data-panel { margin-top: 14px; }
+.firebase-module-form { margin: 15px 0; }
+.firebase-module-form .panel-heading { margin-bottom: 14px; }
+.firebase-module-form .form-actions { justify-content: space-between; }
+.firebase-module-form .local-hint { max-width: 650px; line-height: 1.5; }
 .sidebar-backdrop { display: none; }
 
 @media (min-width: 1500px) {

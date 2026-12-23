@@ -1,12 +1,12 @@
 # Energy SOC Academy
 
-Plataforma web em português para formação de analistas SOC. A interface continua na **Fase 2: laboratório de aprendizagem em modo de demonstração local**. A **Fase 3** acrescenta uma base Firebase isolada, sem conectar os fluxos da interface.
+Plataforma web em português brasileiro para formação de analistas SOC. A Fase 4 integra a interface ao Firebase de forma explícita, mantendo a demonstração local como modo separado.
 
 ## Requisitos
 
 - Node.js 22.13+ ou 24+
 - npm
-- Para os testes de Security Rules: Firebase CLI e Java compatível com o Firestore Emulator. Nenhuma ferramenta de infraestrutura é instalada pelo projeto.
+- Firebase CLI `16.0.1` e JDK 25+ somente para executar os Emulators. Nenhuma ferramenta de infraestrutura é instalada pelo projeto.
 
 ## Executar
 
@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-Abra a URL local apresentada pelo Vite. Na barra superior, use **Visualizar como** para alternar entre as telas demonstrativas de aluno e instrutor. O rótulo **Modo de demonstração local** permanece visível: não há autenticação, contas reais ou comunicação com serviços externos. Monaco Editor e o worker de JSON são carregados localmente sob demanda ao abrir os logs.
+Abra a URL local apresentada pelo Vite. **Entrar com Firebase** abre autenticação e-mail/senha sem cadastro público; somente contas provisionadas manualmente com perfil Firestore ativo podem entrar. **Demonstração local** continua separada, com alternância entre personas fictícias, `localStorage` e rótulo persistente. Falha de Auth/Firestore nunca troca silenciosamente para armazenamento local. Monaco Editor e workers são carregados localmente ao abrir os logs.
 
 Para experimentar o fluxo:
 
@@ -33,36 +33,28 @@ npm test
 npm run build
 ```
 
-Os testes incluem o ciclo instrutor → aluno → correção, recuperação do rascunho e da nota após remontar a aplicação, imutabilidade de tentativas avaliadas, snapshots de conteúdo e configuração do Monaco em modo somente leitura com busca.
+`npm test` executa a suíte unitária local. A validação de Rules e integração Auth + Firestore é exclusiva do GitHub Actions e usa somente Emulators e dados/IDs fictícios `demo-*`; nenhum teste local nem serviço Firebase remoto é necessário para esse fluxo. A integração cobre login, atividade, envio, avaliação por questão, revisão vinculada e histórico.
 
-## Fase 3: base Firebase ainda não conectada à interface
+## Fase 4: Firebase
 
-- Auth usa o provedor nativo de e-mail e senha, persistência local do Firebase Auth, observação de sessão restaurada e logout. A interface de demonstração não chama esse módulo.
-- Não existe cadastro público no código. Contas Auth são provisionadas manualmente no Firebase Console; o acesso exige um documento `profiles/{uid}` ativo, previamente criado.
-- `firestore.rules` contém autorização deny-by-default e já restringe administração ao UID autorizado `TiWLittc21VFqIHYUp2Qjm7juwz2`, que também precisa ter perfil `admin` ativo provisionado no Console. Nenhuma regra foi publicada nem projeto Firebase configurado por CLI.
-- `.env.local` contém a configuração Web fornecida para desenvolvimento local e está ignorado pelo Git; `.env.example` permanece sem valores do ambiente. O SDK atual usa apenas API key, Auth domain, project ID e app ID; não usa `storageBucket` nem `messagingSenderId`.
-- O modelo e as regras estão descritos em [ARCHITECTURE.md](ARCHITECTURE.md) e [SECURITY.md](SECURITY.md). A demonstração local permanece independente e não usa Auth ou Firestore.
+- Login Firebase Auth e-mail/senha, restauração da sessão persistente, logout e perfil/role ativo vêm do Auth/Firestore; não há signup. Erros de configuração, rede ou permissão são mostrados sem fallback.
+- O modo Firebase carrega módulos, versões publicadas, logs, perguntas, tentativas próprias/aluno ou fila do admin e avaliações. Admin pode criar módulos/atividades e publicar novas versões; cada submissão mantém seu snapshot imutável.
+- O navegador do aluno recebe pontos máximos públicos, nunca critérios ou gabaritos. Critérios ficam em `answerKeys`; notas e comentários por questão ficam em documentos separados, limitados pelos pontos privados nas Rules.
+- O aluno vê apenas módulos/versões atuais publicados; uma versão histórica fica acessível somente ao aluno que tem submissão própria vinculada a ela. As Rules validam esse vínculo por um marcador imutável de acesso por versão.
+- Avaliação e solicitação de revisão são imutáveis. Revisão cria tentativa vinculada a submissão avaliada com revisão solicitada e preserva respostas e avaliações antigas.
+- Configure localmente somente quando autorizado: copie `.env.example` para `.env.local` e preencha as quatro variáveis `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`. A API key Web é configuração pública, não credencial privilegiada; não a inclua no Git. Não adicione valores reais durante esta implementação.
+- Antes da implantação futura, configure as mesmas quatro variáveis em GitHub **Settings → Secrets and variables → Actions → Variables** (não Secrets), crie manualmente Auth e perfis no Firebase Console, incluindo admin autorizado ativo e módulos iniciais. Nenhum banco/Rules foi alterado ou publicado e nenhum deploy foi feito nesta fase.
 
 ### Testes do Emulator
 
-Os testes ficam em `tests/security/firestore.rules.test.ts`; um teste local separado confirma que o UID administrativo está configurado nas Rules e que o marcador foi removido. Para os testes de Rules, o arquivo é carregado no Emulator após substituir em memória o UID real por `fake-admin-emulator`, para que nenhum teste dependa da conta de produção.
-
-Pré-requisitos verificados neste Windows: Node.js `v24.21.0` e npm `12.2.0`; Firebase CLI e Java estão ausentes. O Firestore Emulator requer Node.js 22+ e JDK 25+; Firebase CLI mínimo 8.14.0. Docker também não está instalado, mas não é requisito do Emulator. Não instalei nenhuma ferramenta de infraestrutura.
-
-Depois de disponibilizar manualmente esses pré-requisitos, abra PowerShell na raiz deste worktree, confirme `node --version`, `npm --version`, `firebase --version` e `java -version`, e rode:
-
-```bash
-firebase emulators:exec --project demo-energy-soc-academy --only firestore "npm run test:security"
-```
-
-O projeto `demo-energy-soc-academy` é somente um identificador local `demo-*`; o Emulator não acessa um projeto Firebase remoto. `npm run test:security` falha explicitamente sem `FIRESTORE_EMULATOR_HOST`. Os testes de Rules são ignorados por `npm test` quando o Emulator não está ativo. Para revisar/publicar Rules depois de aprovação explícita: no Firebase Console, selecione o projeto autorizado `energy-soc-academy`, abra **Firestore Database → Rules**, copie o conteúdo atual de `firestore.rules` (já com UID `TiWLittc21VFqIHYUp2Qjm7juwz2`) para o editor e revise antes de clicar **Publish**. Não publique regras como parte desta fase.
+`tests/security/firestore.rules.test.ts` substitui o UID admin em memória por `demo-admin-emulator`; `tests/integration/firebase-flow.test.ts` usa Auth e Firestore Emulator. As suítes falham se o Emulator estiver ausente e os relatórios falham com qualquer teste ignorado/pendente.
 
 ### GitHub Actions
 
-`.github/workflows/firebase-validation.yml` executa em push para `pierrohudson-energy-soc-academy-firebase-fase-3` e por `workflow_dispatch`. O job usa GitHub-hosted Ubuntu, Node 24, Eclipse Temurin JDK 25, `npm ci`, typecheck, `npm run test:unit` com configuração explícita sem o arquivo exclusivo do Emulator, todos os testes de Rules no Firestore Emulator com Firebase CLI fixada em `16.0.1` e build. Usa somente o ID local `demo-energy-soc-academy`; não pede secrets, login Firebase nem acessa o projeto real. A suíte de Rules tem uma guarda que falha sem `FIRESTORE_EMULATOR_HOST`; o relatório Vitest JSON também é verificado para falhar com qualquer teste ignorado ou pendente. Para disparar manualmente: GitHub → **Actions → Firebase validation → Run workflow**, selecione a branch acima e acompanhe o job; o push para essa branch também o dispara automaticamente.
+`.github/workflows/firebase-validation.yml` roda em push na branch Fase 4 ou por `workflow_dispatch`: typecheck, unit tests, Security Rules no Firestore Emulator, integração Auth + Firestore Emulator (credenciais fictícias e somente `demo-energy-soc-academy`), verificações de zero skips e build. Usa Node 24, Temurin JDK 25 e Firebase CLI `16.0.1`, sem secrets nem login Firebase. O build no Actions usa base `/ENERGY-SOC-ACADEMY/`; não há publicação ou deploy Pages.
 
 ## Limites de segurança do modo local
 
 Este modo serve apenas para testar interface e aprendizagem. Alternar entre os perfis de demonstração não é autenticação nem autorização. Qualquer pessoa com acesso ao navegador pode inspecionar ou modificar dados do `localStorage`; não armazene informação real ou sensível. As validações do aplicativo preservam a resposta enviada e as avaliações no fluxo normal, mas não substituem autorização e RLS no backend.
 
-Logs iniciais, IPs, domínios, usuários e respostas são fictícios. `.env.local` contém a configuração Web Firebase fornecida e está ignorado pelo Git; `.env.example` contém somente nomes de variáveis vazias. O SDK não usa `storageBucket` nem `messagingSenderId`. A UI não chama o SDK e não houve configuração por CLI, publicação de Rules ou deploy; Supabase não está configurado.
+Logs iniciais, IPs, domínios, usuários e respostas são fictícios. `.env.local` é ignorado e não é criado/populado pelo projeto. A configuração Emulator é opt-in e exige project ID `demo-*` e endpoints loopback. A interface Firebase só usa a configuração futura que o responsável fornecer; este worktree não acessa projeto remoto, não publica Rules e não faz deploy. Supabase não está configurado.

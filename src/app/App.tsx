@@ -14,6 +14,7 @@ import {
   Zap,
 } from 'lucide-react'
 import ActivityWorkspace from '../features/lab/ActivityWorkspace'
+import FirebasePortal from '../features/auth/FirebasePortal'
 import { clearDemoData, loadAcademyState } from '../data/demo/localAcademy'
 import type { AcademyState, UserRole } from '../types/domain'
 
@@ -39,6 +40,13 @@ function readInitialState(): LoadedState {
 }
 
 export default function App() {
+  const [mode, setMode] = useState<'demo' | 'firebase'>('demo')
+  return mode === 'firebase'
+    ? <FirebasePortal onLeave={() => setMode('demo')} />
+    : <DemoApp onEnterFirebase={() => setMode('firebase')} />
+}
+
+function DemoApp({ onEnterFirebase }: { onEnterFirebase: () => void }) {
   const [activePage, setActivePage] = useState<PageId>('overview')
   const [role, setRole] = useState<UserRole>('student')
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('energy-soc-theme') === 'dark')
@@ -128,6 +136,7 @@ export default function App() {
           <div className="breadcrumb"><span>Academy</span><span className="breadcrumb-separator">/</span><strong>{activeLabel}</strong></div>
           <div className="topbar-actions">
             <div className="demo-pill"><span /> MODO DE DEMONSTRAÇÃO LOCAL</div>
+            <button className="button button-outline button-small" onClick={onEnterFirebase}>Entrar com Firebase</button>
             <label className="role-switcher">Visualizar como
               <select aria-label="Perfil de demonstração" onChange={(event) => { setRole(event.target.value as UserRole); setError(null) }} value={role}>
                 <option value="student">Aluno</option>

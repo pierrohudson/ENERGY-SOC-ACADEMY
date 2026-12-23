@@ -71,11 +71,11 @@ service cloud.firestore {
     function validActivityVersion(data) {
       return data.keys().hasAll([
           'moduleId', 'title', 'description', 'context', 'published',
-          'version', 'logs', 'questionPrompts', 'questionIds', 'createdAt'
+          'version', 'logs', 'questionPrompts', 'questionIds', 'questionPoints', 'createdAt'
         ])
         && data.keys().hasOnly([
           'moduleId', 'title', 'description', 'context', 'published',
-          'version', 'logs', 'questionPrompts', 'questionIds', 'createdAt'
+          'version', 'logs', 'questionPrompts', 'questionIds', 'questionPoints', 'createdAt'
         ])
         && data.moduleId is string
         && data.title is string
@@ -85,7 +85,7 @@ service cloud.firestore {
         && data.description.size() <= 4000
         && data.context is string
         && data.context.size() <= 8000
-        && data.published == true
+        && data.published is bool
         && data.version is int
         && data.version > 0
         && data.logs is list
@@ -95,23 +95,77 @@ service cloud.firestore {
         && data.questionPrompts.size() <= 20
         && data.questionIds is list
         && data.questionIds.size() == data.questionPrompts.size()
+        && data.questionPoints is list
+        && data.questionPoints.size() == data.questionIds.size()
         && data.createdAt is timestamp;
+    }
+
+    function validAnswerKey(activityId, versionId, data) {
+      return data.keys().hasAll(['criteria', 'points', 'totalPoints'])
+        && data.keys().hasOnly(['criteria', 'points', 'totalPoints'])
+        && data.criteria is map
+        && data.points is map
+        && data.criteria.size() > 0
+        && data.criteria.size() <= 20
+        && data.criteria.size() == data.points.size()
+        && data.totalPoints is number
+        && data.totalPoints > 0
+        && data.totalPoints <= 10
+        && existsAfter(/databases/$(database)/documents/activities/$(activityId)/versions/$(versionId))
+        && data.criteria.keys().hasOnly(
+          getAfter(/databases/$(database)/documents/activities/$(activityId)/versions/$(versionId)).data.questionIds
+        )
+        && data.criteria.size()
+          == getAfter(/databases/$(database)/documents/activities/$(activityId)/versions/$(versionId)).data.questionIds.size()
+        && data.points.keys().hasOnly(
+          getAfter(/databases/$(database)/documents/activities/$(activityId)/versions/$(versionId)).data.questionIds
+        );
     }
 
     function publishedActivityVersionExists(activityId, versionId) {
       return exists(/databases/$(database)/documents/activities/$(activityId))
-        && get(/databases/$(database)/documents/activities/$(activityId)).data.published == true
-        && exists(/databases/$(database)/documents/modules/$(get(/databases/$(database)/documents/activities/$(activityId)).data.moduleId))
-        && get(/databases/$(database)/documents/modules/$(get(/databases/$(database)/documents/activities/$(activityId)).data.moduleId)).data.published == true
         && exists(/databases/$(database)/documents/activities/$(activityId)/versions/$(versionId))
         && get(/databases/$(database)/documents/activities/$(activityId)/versions/$(versionId)).data.published == true
         && get(/databases/$(database)/documents/activities/$(activityId)/versions/$(versionId)).data.moduleId == get(/databases/$(database)/documents/activities/$(activityId)).data.moduleId;
     }
 
+    function publishedModuleExists(moduleId) {
+      return exists(/databases/$(database)/documents/modules/$(moduleId))
+        && get(/databases/$(database)/documents/modules/$(moduleId)).data.published == true;
+    }
+
     function currentPublishedActivityVersionExists(activityId, versionId) {
       return exists(/databases/$(database)/documents/activities/$(activityId))
+        && get(/databases/$(database)/documents/activities/$(activityId)).data.published == true
+        && publishedModuleExists(get(/databases/$(database)/documents/activities/$(activityId)).data.moduleId)
         && get(/databases/$(database)/documents/activities/$(activityId)).data.currentVersion == versionId
         && publishedActivityVersionExists(activityId, versionId);
+    }
+
+    function hasActivityVersionAccess(studentId, activityId, versionId) {
+      let accessId = activityId + '__' + versionId;
+      return exists(/databases/$(database)/documents/students/$(studentId)/activityAccess/$(accessId))
+        && get(/databases/$(database)/documents/students/$(studentId)/activityAccess/$(accessId)).data.activityId == activityId
+        && get(/databases/$(database)/documents/students/$(studentId)/activityAccess/$(accessId)).data.versionId == versionId;
+    }
+
+    function validActivityAccess(studentId, accessId, data) {
+      let sourcePath = /databases/$(database)/documents/students/$(studentId)/submissions/$(data.sourceSubmissionId);
+      return data.keys().hasAll(['activityId', 'versionId', 'sourceSubmissionId', 'createdAt'])
+        && data.keys().hasOnly(['activityId', 'versionId', 'sourceSubmissionId', 'createdAt'])
+        && data.activityId is string
+        && data.activityId.matches('^[A-Za-z0-9-]+$')
+        && data.versionId is string
+        && data.versionId.matches('^v[1-9][0-9]*$')
+        && accessId == data.activityId + '__' + data.versionId
+        && data.sourceSubmissionId is string
+        && data.sourceSubmissionId.matches('^[A-Za-z0-9-]+__[1-9][0-9]{0,5}$')
+        && existsAfter(sourcePath)
+        && getAfter(sourcePath).data.studentId == studentId
+        && getAfter(sourcePath).data.activityId == data.activityId
+        && getAfter(sourcePath).data.versionId == data.versionId
+        && publishedActivityVersionExists(data.activityId, data.versionId)
+        && data.createdAt == request.time;
     }
 
     function validAnswers(answers, questionIds, isSubmitted) {
@@ -121,6 +175,17 @@ service cloud.firestore {
         && (!isSubmitted || answers.keys().hasAll(questionIds));
     }
 
+    function validRevisionParent(studentId, activityId, parentSubmissionId, versionId) {
+      return parentSubmissionId is string
+        && parentSubmissionId.matches('^[A-Za-z0-9-]+__[1-9][0-9]{0,5}$')
+        && exists(/databases/$(database)/documents/students/$(studentId)/submissions/$(parentSubmissionId))
+        && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(parentSubmissionId)).data.studentId == studentId
+        && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(parentSubmissionId)).data.activityId == activityId
+        && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(parentSubmissionId)).data.versionId == versionId
+        && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(parentSubmissionId)).data.status == 'revision_requested'
+        && exists(/databases/$(database)/documents/students/$(studentId)/submissions/$(parentSubmissionId)/evaluation/final);
+    }
+
     function validSubmission(studentId, activityId, submissionId, data) {
       return data.keys().hasAll([
           'studentId', 'activityId', 'versionId', 'attemptNumber',
@@ -128,7 +193,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'studentId', 'activityId', 'versionId', 'attemptNumber',
-          'parentSubmissionId', 'status', 'answers', 'createdAt', 'updatedAt', 'submittedAt'
+          'parentSubmissionId', 'status', 'answers', 'createdAt', 'updatedAt', 'submittedAt',
+          'reviewFeedback', 'reviewedAt'
         ])
         && data.studentId == studentId
         && data.activityId == activityId
@@ -138,29 +204,64 @@ service cloud.firestore {
         && submissionId == activityId + '__' + data.attemptNumber
         && data.versionId is string
         && data.versionId.matches('^v[1-9][0-9]*$')
-        && data.parentSubmissionId == null
-        && data.status in ['draft', 'submitted']
+        && (data.parentSubmissionId == null
+          || validRevisionParent(studentId, activityId, data.parentSubmissionId, data.versionId))
+        && data.status in ['draft', 'submitted', 'reviewed', 'revision_requested']
         && data.createdAt is timestamp
         && data.updatedAt == request.time
+        && (!data.keys().hasAny(['reviewFeedback'])
+          || data.reviewFeedback == null
+          || (data.reviewFeedback is string && data.reviewFeedback.size() <= 5000))
+        && (!data.keys().hasAny(['reviewedAt'])
+          || data.reviewedAt == null
+          || data.reviewedAt is timestamp)
         && (data.status == 'draft'
           ? data.submittedAt == null
-          : data.submittedAt == request.time
+          : data.submittedAt is timestamp
             && publishedActivityVersionExists(activityId, data.versionId)
-            && validAnswers(
-              data.answers,
-              get(/databases/$(database)/documents/activities/$(activityId)/versions/$(data.versionId)).data.questionIds,
-              true
-            ));
+            && (data.status == 'submitted'
+              ? validAnswers(
+                data.answers,
+                get(/databases/$(database)/documents/activities/$(activityId)/versions/$(data.versionId)).data.questionIds,
+                true
+              )
+              : data.reviewedAt is timestamp));
     }
 
-    function validEvaluation(data) {
-      return data.keys().hasAll(['score', 'totalPoints', 'feedback', 'evaluatedAt'])
-        && data.keys().hasOnly(['score', 'totalPoints', 'feedback', 'evaluatedAt'])
+    function validEvaluation(studentId, submissionId, data) {
+      let submission = get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data;
+      let version = get(/databases/$(database)/documents/activities/$(submission.activityId)/versions/$(submission.versionId)).data;
+      let answerKey = get(/databases/$(database)/documents/activities/$(submission.activityId)/answerKeys/$(submission.versionId)).data;
+      return data.keys().hasAll([
+          'score', 'totalPoints', 'feedback', 'answerCount', 'revisionRequested', 'evaluatedAt'
+        ])
+        && data.keys().hasOnly([
+          'score', 'totalPoints', 'feedback', 'evaluatedAt', 'answerCount', 'revisionRequested'
+        ])
         && data.score is number
         && data.score >= 0
         && data.score <= 10
         && data.totalPoints is number
         && data.totalPoints > 0
+        && data.totalPoints == answerKey.totalPoints
+        && data.feedback is string
+        && data.feedback.size() <= 5000
+        && data.evaluatedAt == request.time
+        && data.answerCount is int
+        && data.answerCount == version.questionIds.size()
+        && data.revisionRequested is bool;
+    }
+
+    function validAnswerEvaluation(studentId, activityId, versionId, questionId, data) {
+      let version = get(/databases/$(database)/documents/activities/$(activityId)/versions/$(versionId)).data;
+      let answerKey = get(/databases/$(database)/documents/activities/$(activityId)/answerKeys/$(versionId)).data;
+      return data.keys().hasAll(['awardedPoints', 'feedback', 'evaluatedAt'])
+        && data.keys().hasOnly(['awardedPoints', 'feedback', 'evaluatedAt'])
+        && questionId in version.questionIds
+        && answerKey.points.keys().hasAny([questionId])
+        && data.awardedPoints is number
+        && data.awardedPoints >= 0
+        && data.awardedPoints <= answerKey.points[questionId]
         && data.feedback is string
         && data.feedback.size() <= 5000
         && data.evaluatedAt == request.time;
@@ -201,13 +302,17 @@ service cloud.firestore {
       match /versions/{versionId} {
         allow read: if isAdmin()
           || (hasActiveStudentProfile(request.auth.uid)
-            && publishedActivityVersionExists(activityId, versionId));
+            && publishedActivityVersionExists(activityId, versionId)
+            && (currentPublishedActivityVersionExists(activityId, versionId)
+              || hasActivityVersionAccess(request.auth.uid, activityId, versionId)));
         allow create: if isAdmin() && validActivityVersion(request.resource.data);
         allow update, delete: if false;
       }
 
       match /answerKeys/{versionId} {
-        allow read, create: if isAdmin();
+        allow read: if isAdmin();
+        allow create: if isAdmin()
+          && validAnswerKey(activityId, versionId, request.resource.data);
         allow update, delete: if false;
       }
     }
@@ -217,33 +322,83 @@ service cloud.firestore {
       allow create: if hasActiveStudentProfile(studentId)
         && validSubmission(studentId, request.resource.data.activityId, submissionId, request.resource.data)
         && request.resource.data.status == 'draft'
-        && request.resource.data.answers is map
-        && request.resource.data.answers.size() == 0
-        && currentPublishedActivityVersionExists(
-          request.resource.data.activityId,
-          request.resource.data.versionId
-        )
+        && (request.resource.data.parentSubmissionId == null
+          ? request.resource.data.answers is map
+            && request.resource.data.answers.size() == 0
+            && request.resource.data.attemptNumber == '1'
+            && currentPublishedActivityVersionExists(
+              request.resource.data.activityId,
+              request.resource.data.versionId
+            )
+          : request.resource.data.answers
+              == get(/databases/$(database)/documents/students/$(studentId)/submissions/$(request.resource.data.parentSubmissionId)).data.answers
+            && validRevisionParent(
+              studentId,
+              request.resource.data.activityId,
+              request.resource.data.parentSubmissionId,
+              request.resource.data.versionId
+            ))
         && request.resource.data.createdAt == request.time;
-      allow update: if hasActiveStudentProfile(studentId)
+      allow update: if (hasActiveStudentProfile(studentId)
         && resource.data.studentId == studentId
         && resource.data.status == 'draft'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'answers', 'status', 'submittedAt', 'updatedAt'
         ])
+        && request.resource.data.status in ['draft', 'submitted']
         && validSubmission(studentId, resource.data.activityId, submissionId, request.resource.data)
         && validAnswers(
           request.resource.data.answers,
           get(/databases/$(database)/documents/activities/$(resource.data.activityId)/versions/$(resource.data.versionId)).data.questionIds,
           request.resource.data.status == 'submitted'
-        );
+        ))
+        || (isAdmin()
+          && resource.data.studentId == studentId
+          && resource.data.status == 'submitted'
+          && request.resource.data.status in ['reviewed', 'revision_requested']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'reviewFeedback', 'reviewedAt', 'updatedAt'
+          ])
+          && request.resource.data.reviewedAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.submittedAt == resource.data.submittedAt
+          && existsAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)/evaluation/final)
+          && getAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)/evaluation/final).data.revisionRequested
+            == (request.resource.data.status == 'revision_requested')
+          && (request.resource.data.status != 'revision_requested'
+            || (request.resource.data.reviewFeedback is string
+              && request.resource.data.reviewFeedback.size() > 0
+              && request.resource.data.reviewFeedback.size() <= 5000)));
       allow delete: if false;
 
       match /evaluation/{evaluationId} {
         allow read: if isAdmin() || hasActiveStudentProfile(studentId);
         allow create: if isAdmin()
           && evaluationId == 'final'
-          && validEvaluation(request.resource.data)
+          && validEvaluation(studentId, submissionId, request.resource.data)
           && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status == 'submitted';
+        allow update, delete: if false;
+
+        match /answers/{questionId} {
+          allow read: if isAdmin() || hasActiveStudentProfile(studentId);
+          allow create: if isAdmin()
+            && evaluationId == 'final'
+            && existsAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)/evaluation/final)
+            && validAnswerEvaluation(
+              studentId,
+              get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.activityId,
+              get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.versionId,
+              questionId,
+              request.resource.data
+            );
+          allow update, delete: if false;
+        }
+      }
+
+      match /students/{studentId}/activityAccess/{accessId} {
+        allow read: if isAdmin() || hasActiveStudentProfile(studentId);
+        allow create: if hasActiveStudentProfile(studentId)
+          && validActivityAccess(studentId, accessId, request.resource.data);
         allow update, delete: if false;
       }
     }

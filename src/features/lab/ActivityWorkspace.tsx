@@ -24,6 +24,7 @@ import type {
   Submission,
   UserRole,
 } from '../../types/domain'
+import type { AcademyOperations } from '../../data/repositories/academyRepository'
 import {
   createDraft,
   evaluateSubmission,
@@ -37,11 +38,28 @@ import {
 const STUDENT_ID = 'demo-student'
 const INSTRUCTOR_ID = 'demo-instructor'
 
+const demoOperations: AcademyOperations = {
+  saveActivity: (input, actorId) => saveActivity(input, actorId),
+  createDraft: (activityId, studentId) => createDraft(activityId, studentId),
+  startRevision: (submissionId, studentId) => startRevision(submissionId, studentId),
+  saveDraftAnswers: (submissionId, answers, studentId, submit) => {
+    let updated = loadAcademyState()
+    for (const [questionId, answer] of Object.entries(answers)) {
+      updated = saveDraftAnswer(submissionId, questionId, answer, studentId)
+    }
+    return submit ? submitDraft(submissionId, studentId) : updated
+  },
+  evaluateSubmission: (submissionId, actorId, answers, feedback) =>
+    evaluateSubmission(submissionId, actorId, answers, feedback),
+  requestRevision: (submissionId, actorId, _answers, feedback) =>
+    requestRevision(submissionId, actorId, feedback),
+}
+
 function newId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`
 }
 
-function activityInput(activity?: Activity): ActivityInput {
+function activityInput(activity?: Activity, defaultModuleId = 'module-logs'): ActivityInput {
   return activity
     ? {
         id: activity.id,
@@ -54,7 +72,7 @@ function activityInput(activity?: Activity): ActivityInput {
         questions: structuredClone(activity.questions),
       }
     : {
-        moduleId: 'module-logs',
+        moduleId: defaultModuleId,
         title: '',
         description: '',
         context: '',
@@ -70,12 +88,16 @@ export default function ActivityWorkspace({
   darkMode,
   onChange,
   onError,
+  operations,
+  actorId,
 }: {
   role: UserRole
   state: AcademyState
   darkMode: boolean
   onChange: (state: AcademyState) => void
   onError: (message: string | null) => void
+  operations?: AcademyOperations
+  actorId?: string
 }) {
   const [selectedActivityId, setSelectedActivityId] = useState('')
   const [editingActivity, setEditingActivity] = useState<ActivityInput | null>(null)
@@ -87,10 +109,13 @@ export default function ActivityWorkspace({
   const [evaluationNotes, setEvaluationNotes] = useState<Record<string, string>>({})
   const [generalFeedback, setGeneralFeedback] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
+  const actions = operations ?? demoOperations
+  const activeActorId = actorId ?? (role === 'student' ? STUDENT_ID : INSTRUCTOR_ID)
+  const allowIndependentAttempts = operations === undefined
 
   const submittedSubmissions = state.submissions.filter((item) => item.status === 'submitted')
   const studentSubmissions = state.submissions
-    .filter((item) => item.studentId === STUDENT_ID)
+    .filter((item) => item.studentId === activeActorId)
     .sort((left, right) => right.attempt - left.attempt)
   const pendingRevision = studentSubmissions.find(
     (item) =>
@@ -127,15 +152,24 @@ export default function ActivityWorkspace({
     [state.modules],
   )
 
-  function run(action: () => AcademyState): boolean {
-    try {
-      onChange(action())
+  function run(action: () => AcademyState | Promise<AcademyState>, onSuccess?: (state: AcademyState) => void): void {
+    const complete = (updated: AcademyState) => {
+      onChange(updated)
       onError(null)
       setSavedNotice('')
-      return true
+      onSuccess?.(updated)
+    }
+    try {
+      const result = action()
+      if (result instanceof Promise) {
+        void result.then(complete).catch((error: unknown) => {
+          onError(error instanceof Error ? error.message : 'Não foi possível concluir a operação.')
+        })
+      } else {
+        complete(result)
+      }
     } catch (error) {
       onError(error instanceof Error ? error.message : 'Não foi possível concluir a operação.')
-      return false
     }
   }
 
@@ -170,10 +204,10 @@ export default function ActivityWorkspace({
   function saveActivityForm(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editingActivity) return
-    if (run(() => saveActivity(editingActivity, INSTRUCTOR_ID))) {
+    run(() => actions.saveActivity(editingActivity, activeActorId), () => {
       setEditingActivity(null)
-      setSavedNotice('Atividade salva na demonstração local.')
-    }
+      setSavedNotice(operations ? 'Atividade salva no Firebase.' : 'Atividade salva na demonstração local.')
+    })
   }
 
   function openSubmission(submission: Submission) {
@@ -200,24 +234,23 @@ export default function ActivityWorkspace({
 
   function saveStudentDraft(submit = false) {
     if (!activeStudentSubmission) return
-    let updated = state
-    try {
-      for (const question of activeStudentSubmission.snapshot.questions) {
-        updated = saveDraftAnswer(
-          activeStudentSubmission.id,
+    run(
+      () => actions.saveDraftAnswers(
+        activeStudentSubmission.id,
+        Object.fromEntries(activeStudentSubmission.snapshot.questions.map((question) => [
           question.id,
           answers[question.id] ?? '',
-          STUDENT_ID,
-        )
-      }
-      if (submit) updated = submitDraft(activeStudentSubmission.id, STUDENT_ID)
-      onChange(updated)
-      onError(null)
-      setSavedNotice(submit ? 'Atividade enviada para correção.' : 'Rascunho salvo neste navegador.')
-      if (submit) setStudentSubmissionId(activeStudentSubmission.id)
-    } catch (error) {
-      onError(error instanceof Error ? error.message : 'Não foi possível salvar as respostas.')
-    }
+        ])),
+        activeActorId,
+        submit,
+      ),
+      () => {
+        setSavedNotice(submit
+          ? 'Atividade enviada para correção.'
+          : operations ? 'Rascunho salvo no Firebase.' : 'Rascunho salvo neste navegador.')
+        if (submit) setStudentSubmissionId(activeStudentSubmission.id)
+      },
+    )
   }
 
   if (role === 'instructor') {
@@ -248,6 +281,7 @@ export default function ActivityWorkspace({
                   onChange={(event) => setEditingActivity({ ...editingActivity, moduleId: event.target.value })}
                   value={editingActivity.moduleId}
                 >
+                  <option disabled value="">Crie um módulo antes da atividade</option>
                   {state.modules.map((module) => <option key={module.id} value={module.id}>{module.title}</option>)}
                 </select>
               </label>
@@ -340,7 +374,7 @@ export default function ActivityWorkspace({
               </div>
             </section>
             <div className="form-actions">
-              <span className="local-hint"><LockKeyhole size={14} /> Persistido somente neste navegador.</span>
+              <span className="local-hint"><LockKeyhole size={14} /> {operations ? 'Critérios privados; persistido no Firebase.' : 'Persistido somente neste navegador.'}</span>
               <button className="button button-outline" onClick={() => setEditingActivity(null)} type="button">Cancelar</button>
               <button className="button button-primary" type="submit"><Save size={15} /> Salvar atividade</button>
             </div>
@@ -414,9 +448,9 @@ export default function ActivityWorkspace({
                         awardedPoints: Number(evaluationScores[question.id] ?? 0),
                         feedback: evaluationNotes[question.id] ?? '',
                       }))
-                      if (run(() => evaluateSubmission(reviewingSubmission.id, INSTRUCTOR_ID, scores, generalFeedback))) {
+                      run(() => actions.evaluateSubmission(reviewingSubmission.id, activeActorId, scores, generalFeedback), () => {
                         setSelectedSubmissionId('')
-                      }
+                      })
                     }}
                   ><Check size={15} /> Salvar nota e feedback</button>
                   <div className="review-divider">OU</div>
@@ -427,9 +461,14 @@ export default function ActivityWorkspace({
                         onError('Escreva um feedback antes de solicitar revisão.')
                         return
                       }
-                      if (run(() => requestRevision(reviewingSubmission.id, INSTRUCTOR_ID, generalFeedback))) {
+                      const scores: AnswerEvaluation[] = reviewingSubmission.snapshot.questions.map((question) => ({
+                        questionId: question.id,
+                        awardedPoints: Number(evaluationScores[question.id] ?? 0),
+                        feedback: evaluationNotes[question.id] ?? '',
+                      }))
+                      run(() => actions.requestRevision(reviewingSubmission.id, activeActorId, scores, generalFeedback), () => {
                         setSelectedSubmissionId('')
-                      }
+                      })
                     }}
                   >Solicitar nova tentativa</button>
                   <p className="review-warning">A avaliação registrada e as respostas enviadas não poderão ser editadas. Revisões criam uma nova tentativa.</p>
@@ -445,7 +484,7 @@ export default function ActivityWorkspace({
       <div className="lab-page">
         <div className="lab-heading lab-heading-row">
           <div><div className="eyebrow">MODO INSTRUTOR · LABORATÓRIO</div><h1>Atividades</h1><p>Crie, edite, libere e corrija atividades de treinamento.</p></div>
-          <button className="button button-primary" onClick={() => setEditingActivity(activityInput())}><Plus size={16} /> Nova atividade</button>
+          <button className="button button-primary" disabled={state.modules.length === 0} onClick={() => setEditingActivity(activityInput(undefined, state.modules[0]?.id ?? ''))}><Plus size={16} /> Nova atividade</button>
         </div>
         {savedNotice && <div className="success-message"><Check size={16} /> {savedNotice}</div>}
         <section className="panel activity-list-panel">
@@ -553,12 +592,13 @@ export default function ActivityWorkspace({
             {!activeStudentSubmission && (
               <section className="panel start-activity-panel">
                 <p>Leia os logs, responda às perguntas discursivas e justifique suas conclusões com evidências.</p>
-                <button className="button button-primary" onClick={() => run(() => {
-                  const next = createDraft(studentActivity.id, STUDENT_ID)
-                  const draft = next.submissions.find((item) => item.activityId === studentActivity.id && item.studentId === STUDENT_ID && item.status === 'draft')
-                  if (draft) setStudentSubmissionId(draft.id)
-                  return next
-                })}><ArrowRight size={15} /> Iniciar atividade</button>
+                <button className="button button-primary" onClick={() => run(
+                  () => actions.createDraft(studentActivity.id, activeActorId),
+                  (next) => {
+                    const draft = next.submissions.find((item) => item.activityId === studentActivity.id && item.studentId === activeActorId && item.status === 'draft')
+                    if (draft) setStudentSubmissionId(draft.id)
+                  },
+                )}><ArrowRight size={15} /> Iniciar atividade</button>
               </section>
             )}
           </div>
@@ -593,15 +633,13 @@ export default function ActivityWorkspace({
                 <button className="button button-outline button-full revision-button" onClick={() => {
                   const requested = pendingRevision
                   if (!requested) return
-                  run(() => {
-                    const next = startRevision(requested.id, STUDENT_ID)
+                  run(() => actions.startRevision(requested.id, activeActorId), (next) => {
                     const draft = next.submissions.find((item) => item.parentSubmissionId === requested.id && item.status === 'draft')
                     if (draft) setStudentSubmissionId(draft.id)
-                    return next
                   })
                 }}><ArrowRight size={14} /> Iniciar revisão solicitada</button>
               )}
-              {studentSubmissions.some((item) => item.activityId === studentActivityId && item.status === 'reviewed') && (
+              {allowIndependentAttempts && studentSubmissions.some((item) => item.activityId === studentActivityId && item.status === 'reviewed') && (
                 <button className="button button-outline button-full revision-button" onClick={() => run(() => {
                   const next = createDraft(studentActivityId, STUDENT_ID)
                   const draft = next.submissions.find((item) => item.activityId === studentActivityId && item.studentId === STUDENT_ID && item.status === 'draft')
@@ -610,7 +648,7 @@ export default function ActivityWorkspace({
                 })}><Plus size={14} /> Nova tentativa</button>
               )}
             </section>
-            <div className="lab-safety-note"><LockKeyhole size={14} /> Demonstração local: sem conta real ou segurança de produção.</div>
+            <div className="lab-safety-note"><LockKeyhole size={14} /> {operations ? 'Acesso protegido pelas Firestore Security Rules.' : 'Demonstração local: sem conta real ou segurança de produção.'}</div>
           </aside>
         </div>
       </div>
