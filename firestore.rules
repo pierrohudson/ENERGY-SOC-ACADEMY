@@ -399,12 +399,13 @@ service cloud.firestore {
         }
       }
 
-      match /students/{studentId}/activityAccess/{accessId} {
-        allow read: if isAdmin() || hasActiveStudentProfile(studentId);
-        allow create: if hasActiveStudentProfile(studentId)
-          && validActivityAccess(studentId, accessId, request.resource.data);
-        allow update, delete: if false;
-      }
+    }
+
+    match /students/{studentId}/activityAccess/{accessId} {
+      allow read: if isAdmin() || hasActiveStudentProfile(studentId);
+      allow create: if hasActiveStudentProfile(studentId)
+        && validActivityAccess(studentId, accessId, request.resource.data);
+      allow update, delete: if false;
     }
   }
 }
