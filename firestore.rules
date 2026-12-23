@@ -150,6 +150,9 @@ service cloud.firestore {
     }
 
     function validActivityAccess(studentId, accessId, data) {
+      let source = get(
+        /databases/$(database)/documents/students/$(studentId)/submissions/$(data.sourceSubmissionId)
+      ).data;
       return data.keys().hasAll(['activityId', 'versionId', 'sourceSubmissionId'])
         && data.keys().hasOnly(['activityId', 'versionId', 'sourceSubmissionId'])
         && data.activityId is string
@@ -158,11 +161,9 @@ service cloud.firestore {
         && data.versionId.matches('^v[1-9][0-9]*$')
         && accessId == data.activityId + '__' + data.versionId
         && data.sourceSubmissionId is string
-        && data.sourceSubmissionId.matches('^[A-Za-z0-9-]+__[1-9][0-9]{0,5}$')
-        && exists(/databases/$(database)/documents/students/$(studentId)/submissions/$(data.sourceSubmissionId))
-        && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(data.sourceSubmissionId)).data.studentId == studentId
-        && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(data.sourceSubmissionId)).data.activityId == data.activityId
-        && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(data.sourceSubmissionId)).data.versionId == data.versionId
+        && source.studentId == studentId
+        && source.activityId == data.activityId
+        && source.versionId == data.versionId
         && publishedActivityVersionExists(data.activityId, data.versionId)
     }
 
