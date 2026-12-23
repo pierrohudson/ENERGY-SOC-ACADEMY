@@ -60,19 +60,24 @@ suite('Firestore Security Rules', () => {
       updatedAt: serverTimestamp(),
       submittedAt: null,
     }))
+    console.info('historical test: draft created')
     await assertSucceeds(setDoc(doc(studentDb, 'students', STUDENT_B, 'activityAccess', 'demo-activity-a__v1'), {
       activityId: 'demo-activity-a',
       versionId: 'v1',
       sourceSubmissionId: oldDraft.id,
       createdAt: serverTimestamp(),
     }))
+    console.info('historical test: marker created')
     await assertSucceeds(updateDoc(doc(adminDb, 'activities', 'demo-activity-a'), {
       currentVersion: 'v2',
       updatedAt: serverTimestamp(),
     }))
+    console.info('historical test: version advanced')
 
     await assertSucceeds(getDoc(doc(studentDb, 'activities', 'demo-activity-a', 'versions', 'v1')))
+    console.info('historical test: v1 read')
     await assertSucceeds(getDoc(doc(studentDb, 'activities', 'demo-activity-a', 'versions', 'v2')))
+    console.info('historical test: v2 read')
     const otherStudentDb = environment.authenticatedContext(STUDENT_C).firestore()
     await assertFails(getDoc(doc(otherStudentDb, 'activities', 'demo-activity-a', 'versions', 'v1')))
     await assertFails(setDoc(doc(
@@ -111,20 +116,25 @@ suite('Firestore Security Rules', () => {
       updatedAt: serverTimestamp(),
       submittedAt: null,
     }))
+    console.info('historical test: nonsequential attempts denied')
     await assertSucceeds(updateDoc(oldDraft, {
       answers: { 'demo-question-1': 'Resposta vinculada ao snapshot v1.' },
       updatedAt: serverTimestamp(),
     }))
+    console.info('historical test: old draft answer updated')
     await assertSucceeds(updateDoc(oldDraft, {
       status: 'submitted',
       submittedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     }))
+    console.info('historical test: old draft submitted')
     await assertSucceeds(updateDoc(doc(adminDb, 'modules', 'demo-module-a'), {
       published: false,
       updatedAt: serverTimestamp(),
     }))
+    console.info('historical test: module unpublished')
     await assertSucceeds(getDoc(doc(studentDb, 'activities', 'demo-activity-a', 'versions', 'v1')))
+    console.info('historical test: owned history remains readable')
     await assertFails(getDoc(doc(studentDb, 'activities', 'demo-activity-a', 'versions', 'v2')))
   })
 
