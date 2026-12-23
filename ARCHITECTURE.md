@@ -50,6 +50,7 @@ A publicação cria uma nova versão imutável e sua chave privada, depois atual
 ## Fase 5: preparo do Pages
 
 - `src/main.tsx` seleciona o portal Firebase diretamente em builds de produção; a entrada demo continua dinâmica e disponível somente no modo de desenvolvimento. O bundle de produção não carrega o seed demo nem seus critérios.
+- `src/features/lab/DemoActivityWorkspace.tsx` injeta o repositório fictício no componente compartilhado de laboratório. `ActivityWorkspace.tsx` depende apenas da interface `AcademyOperations`, sem importar o seed/repositório demo.
 - `vite.config.ts` usa `/ENERGY-SOC-ACADEMY/` quando executado no GitHub Actions. `scripts/assert-pages-build.mjs` verifica referências de assets, workers Editor/JSON do Monaco, presença da tela Firebase e ausência de marcadores de fixtures, UID administrativo e credenciais de teste.
 - `.github/workflows/firebase-validation.yml` executa typecheck, unit, Rules/integração via Emulator, relatórios sem testes pendentes/ignorados e build de produção. `VITE_FIREBASE_*` vêm de Actions Variables quando existem; placeholders são aceitos somente para validar o bundle e não há publicação desses artefatos nem job de deploy.
 - O fluxo não altera Firebase remoto, não publica `firestore.rules` e não faz deploy Pages. O procedimento de configuração, perfil admin, domínio autorizado e roteiro de pós-publicação estão em `docs/publicacao-fase-5.md`.

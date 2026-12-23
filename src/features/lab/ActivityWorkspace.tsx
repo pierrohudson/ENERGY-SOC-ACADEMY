@@ -25,36 +25,6 @@ import type {
   UserRole,
 } from '../../types/domain'
 import type { AcademyOperations } from '../../data/repositories/academyRepository'
-import {
-  createDraft,
-  evaluateSubmission,
-  loadAcademyState,
-  requestRevision,
-  saveActivity,
-  saveDraftAnswer,
-  startRevision,
-  submitDraft,
-} from '../../data/demo/localAcademy'
-
-const STUDENT_ID = 'demo-student'
-const INSTRUCTOR_ID = 'demo-instructor'
-
-const demoOperations: AcademyOperations = {
-  saveActivity: (input, actorId) => saveActivity(input, actorId),
-  createDraft: (activityId, studentId) => createDraft(activityId, studentId),
-  startRevision: (submissionId, studentId) => startRevision(submissionId, studentId),
-  saveDraftAnswers: (submissionId, answers, studentId, submit) => {
-    let updated = loadAcademyState()
-    for (const [questionId, answer] of Object.entries(answers)) {
-      updated = saveDraftAnswer(submissionId, questionId, answer, studentId)
-    }
-    return submit ? submitDraft(submissionId, studentId) : updated
-  },
-  evaluateSubmission: (submissionId, actorId, answers, feedback) =>
-    evaluateSubmission(submissionId, actorId, answers, feedback),
-  requestRevision: (submissionId, actorId, _answers, feedback) =>
-    requestRevision(submissionId, actorId, feedback),
-}
 
 function newId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`
@@ -91,14 +61,18 @@ export default function ActivityWorkspace({
   onError,
   operations,
   actorId,
+  allowIndependentAttempts = false,
+  persistenceMode,
 }: {
   role: UserRole
   state: AcademyState
   darkMode: boolean
   onChange: (state: AcademyState) => void
   onError: (message: string | null) => void
-  operations?: AcademyOperations
-  actorId?: string
+  operations: AcademyOperations
+  actorId: string
+  allowIndependentAttempts?: boolean
+  persistenceMode: 'demo' | 'firebase'
 }) {
   const [selectedActivityId, setSelectedActivityId] = useState('')
   const [editingActivity, setEditingActivity] = useState<ActivityInput | null>(null)
@@ -110,9 +84,8 @@ export default function ActivityWorkspace({
   const [evaluationNotes, setEvaluationNotes] = useState<Record<string, string>>({})
   const [generalFeedback, setGeneralFeedback] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
-  const actions = operations ?? demoOperations
-  const activeActorId = actorId ?? (role === 'student' ? STUDENT_ID : INSTRUCTOR_ID)
-  const allowIndependentAttempts = operations === undefined
+  const actions = operations
+  const activeActorId = actorId
 
   const submittedSubmissions = state.submissions.filter((item) => item.status === 'submitted')
   const studentSubmissions = state.submissions
@@ -207,7 +180,11 @@ export default function ActivityWorkspace({
     if (!editingActivity) return
     run(() => actions.saveActivity(editingActivity, activeActorId), () => {
       setEditingActivity(null)
-      setSavedNotice(operations ? 'Atividade salva no Firebase.' : 'Atividade salva na demonstração local.')
+      setSavedNotice(
+        persistenceMode === 'firebase'
+          ? 'Atividade salva no Firebase.'
+          : 'Atividade salva na demonstração local.',
+      )
     })
   }
 

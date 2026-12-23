@@ -13,7 +13,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import ActivityWorkspace from '../features/lab/ActivityWorkspace'
+import DemoActivityWorkspace from '../features/lab/DemoActivityWorkspace'
 import FirebasePortal from '../features/auth/FirebasePortal'
 import { clearDemoData, loadAcademyState } from '../data/demo/localAcademy'
 import type { AcademyState, UserRole } from '../types/domain'
@@ -156,7 +156,7 @@ function DemoApp({ onEnterFirebase }: { onEnterFirebase: () => void }) {
             <button className="button button-outline" onClick={resetDemo}>Restaurar dados fictícios</button>
           </div>
         ) : loaded.academy ? activePage === 'activities' ? (
-          <ActivityWorkspace darkMode={darkMode} role={role} state={loaded.academy} onChange={persistState} onError={setError} />
+          <DemoActivityWorkspace darkMode={darkMode} role={role} state={loaded.academy} onChange={persistState} onError={setError} />
         ) : activePage === 'overview' ? (
           <Dashboard role={role} state={loaded.academy} onNavigate={navigate} />
         ) : (

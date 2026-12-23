@@ -254,6 +254,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
             onChange={setAcademy}
             onError={setError}
             operations={repository}
+            persistenceMode="firebase"
             role={role}
             state={academy}
           />
