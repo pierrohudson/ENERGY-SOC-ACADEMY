@@ -618,15 +618,16 @@ export default function ActivityWorkspace({
                 }}><ArrowRight size={14} /> Iniciar revisão solicitada</button>
               )}
               {allowIndependentAttempts && studentSubmissions.some((item) => item.activityId === studentActivityId && item.status === 'reviewed') && (
-                <button className="button button-outline button-full revision-button" onClick={() => run(() => {
-                  const next = createDraft(studentActivityId, STUDENT_ID)
-                  const draft = next.submissions.find((item) => item.activityId === studentActivityId && item.studentId === STUDENT_ID && item.status === 'draft')
+                <button className="button button-outline button-full revision-button" onClick={() => run(
+                  () => actions.createDraft(studentActivityId, activeActorId),
+                  (next) => {
+                  const draft = next.submissions.find((item) => item.activityId === studentActivityId && item.studentId === activeActorId && item.status === 'draft')
                   if (draft) setStudentSubmissionId(draft.id)
-                  return next
-                })}><Plus size={14} /> Nova tentativa</button>
+                  },
+                )}><Plus size={14} /> Nova tentativa</button>
               )}
             </section>
-            <div className="lab-safety-note"><LockKeyhole size={14} /> {operations ? 'Acesso protegido pelas Firestore Security Rules.' : 'Demonstração local: sem conta real ou segurança de produção.'}</div>
+            <div className="lab-safety-note"><LockKeyhole size={14} /> {persistenceMode === 'firebase' ? 'Acesso protegido pelas Firestore Security Rules.' : 'Demonstração local: sem conta real ou segurança de produção.'}</div>
           </aside>
         </div>
       </div>
