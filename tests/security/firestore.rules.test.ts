@@ -686,7 +686,7 @@ suite('Firestore Security Rules', () => {
       attemptNumber: '2',
       parentSubmissionId: 'demo-activity-a__1',
       status: 'draft',
-      answers: { 'demo-question-1': 'Resposta copiada para revisão.' },
+      answers: { 'demo-question-1': 'Resposta fictícia.' },
       reviewFeedback: null,
       reviewedAt: null,
       createdAt: serverTimestamp(),
