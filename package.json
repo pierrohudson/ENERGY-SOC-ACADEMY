@@ -9,6 +9,7 @@
     "typecheck": "tsc -b --pretty",
     "test": "vitest run --config vitest.unit.config.ts",
     "test:unit": "vitest run --config vitest.unit.config.ts",
+    "test:unit:ci": "vitest run --config vitest.unit.config.ts --reporter=default --reporter=json --outputFile=unit-test-results.json",
     "test:security": "vitest run --config vitest.security.config.ts",
     "test:security:ci": "vitest run --config vitest.security.config.ts --reporter=default --reporter=json --outputFile=security-test-results.json",
     "test:integration:ci": "vitest run --config vitest.integration.config.ts --reporter=default --reporter=json --outputFile=integration-test-results.json",

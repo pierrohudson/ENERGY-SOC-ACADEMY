@@ -1,17 +1,18 @@
-name: Firebase validation
+name: Firebase and Pages validation
 
 on:
   workflow_dispatch:
   push:
     branches:
       - pierrohudson-energy-soc-academy-firebase-fase-4
+      - pierrohudson-energy-soc-academy-firebase-fase-5
 
 permissions:
   contents: read
 
 jobs:
   validate:
-    name: Validate Firebase foundation
+    name: Validate Firebase and Pages release candidate
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -37,7 +38,9 @@ jobs:
         run: npm run typecheck
 
       - name: Run unit tests
-        run: npm run test:unit
+        run: |
+          npm run test:unit:ci
+          node scripts/assert-vitest-report.mjs unit-test-results.json
 
       - name: Run Firestore Security Rules tests in the Emulator
         run: |
@@ -63,11 +66,34 @@ jobs:
             "npm run test:integration:ci"
           node scripts/assert-vitest-report.mjs integration-test-results.json
 
+      - name: Select a complete Firebase build configuration
+        id: firebase-config
+        env:
+          ACTIONS_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          ACTIONS_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          ACTIONS_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          ACTIONS_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+        run: |
+          if [[ -n "$ACTIONS_FIREBASE_API_KEY" \
+            && -n "$ACTIONS_FIREBASE_AUTH_DOMAIN" \
+            && -n "$ACTIONS_FIREBASE_PROJECT_ID" \
+            && -n "$ACTIONS_FIREBASE_APP_ID" ]]; then
+            echo "use_placeholders=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "use_placeholders=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::One or more Firebase Actions Variables are missing; building with non-deployable test values."
+          fi
+
       - name: Build
         env:
-          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_API_KEY: ${{ steps.firebase-config.outputs.use_placeholders == 'true' && 'build-validation-not-a-real-key' || vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ steps.firebase-config.outputs.use_placeholders == 'true' && 'build-validation.invalid' || vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ steps.firebase-config.outputs.use_placeholders == 'true' && 'build-validation-only' || vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ steps.firebase-config.outputs.use_placeholders == 'true' && '1:000000000000:web:buildvalidation' || vars.VITE_FIREBASE_APP_ID }}
           VITE_FIREBASE_USE_EMULATORS: 'false'
         run: npm run build
+
+      - name: Verify the production bundle and Pages paths
+        run: node scripts/assert-pages-build.mjs
+
+      # Deliberately no Pages deployment job: publication requires separate approval.

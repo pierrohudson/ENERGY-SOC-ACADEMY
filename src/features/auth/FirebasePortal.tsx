@@ -31,7 +31,7 @@ const pages: { id: FirebasePage; label: string; icon: typeof LayoutDashboard }[]
   { id: 'progress', label: 'Desempenho', icon: GraduationCap },
 ]
 
-export default function FirebasePortal({ onLeave }: { onLeave: () => void }) {
+export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {}) {
   const [session, setSession] = useState<FirebaseSession | null>(null)
   const [authReady, setAuthReady] = useState(false)
   const [academy, setAcademy] = useState<AcademyState | null>(null)
@@ -193,9 +193,11 @@ export default function FirebasePortal({ onLeave }: { onLeave: () => void }) {
             <div className="profile-avatar">{session.profile.displayName.slice(0, 2).toLocaleUpperCase('pt-BR')}</div>
             <div className="profile-copy"><strong>{session.profile.displayName}</strong><span>{session.profile.role === 'admin' ? 'Administrador' : 'Aluno'} · Firebase Auth</span></div>
           </div>}
-          <button className="button button-outline button-small" onClick={() => void logout(true)} disabled={busy}>
-            Abrir demonstração local
-          </button>
+          {onLeave && (
+            <button className="button button-outline button-small" onClick={() => void logout(true)} disabled={busy}>
+              Abrir demonstração local
+            </button>
+          )}
         </div>
       </aside>
 
@@ -345,7 +347,10 @@ export default function FirebasePortal({ onLeave }: { onLeave: () => void }) {
             </section>
           </div>
         )}
-        <footer className="page-footer"><span>Energy SOC Academy <span className="footer-dot">·</span> Firebase</span><button className="reset-demo-button" onClick={() => void logout(true)}>Abrir demonstração local</button></footer>
+        <footer className="page-footer">
+          <span>Energy SOC Academy <span className="footer-dot">·</span> Firebase</span>
+          {onLeave && <button className="reset-demo-button" onClick={() => void logout(true)}>Abrir demonstração local</button>}
+        </footer>
       </main>
     </div>
   )

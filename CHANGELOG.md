@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 — Fase 5 Pages preparada
+
+- Produção inicia no portal Firebase e mantém a demonstração local como entrada do modo de desenvolvimento; validação de bundle impede inclusão de fixtures/gabaritos demo, UID administrativo e credenciais de teste.
+- GitHub Actions valida typecheck, suites unitária, Security Rules e integração nos Emulators sem skips, e build sob `/ENERGY-SOC-ACADEMY/`, incluindo assets e workers Monaco.
+- Documentados os nomes das Actions Variables, perfil administrativo esperado, conteúdo de Rules mantido em `firestore.rules`, domínio autorizado e roteiro de verificação com contas fictícias.
+- A workflow não implanta no Pages, não publica Rules, não altera dados remotos e não usa credenciais reais. Valores fictícios só podem validar builds quando Actions Variables ainda não estão configuradas.
+
 ## 0.4.0 — Fase 4 Firebase
 
 - Integrado portal Firebase explicitamente selecionado com Auth e-mail/senha, sessão persistente, logout e perfil/role ativo; sem cadastro público e sem fallback para `localStorage`.

@@ -47,10 +47,17 @@ A publicação cria uma nova versão imutável e sua chave privada, depois atual
 
 `src/data/firebase/firestoreModel.ts` define os tipos dos documentos e `submissionDocumentId` aplica a mesma forma determinística validada pelas Rules.
 
+## Fase 5: preparo do Pages
+
+- `src/main.tsx` seleciona o portal Firebase diretamente em builds de produção; a entrada demo continua dinâmica e disponível somente no modo de desenvolvimento. O bundle de produção não carrega o seed demo nem seus critérios.
+- `vite.config.ts` usa `/ENERGY-SOC-ACADEMY/` quando executado no GitHub Actions. `scripts/assert-pages-build.mjs` verifica referências de assets, workers Editor/JSON do Monaco, presença da tela Firebase e ausência de marcadores de fixtures, UID administrativo e credenciais de teste.
+- `.github/workflows/firebase-validation.yml` executa typecheck, unit, Rules/integração via Emulator, relatórios sem testes pendentes/ignorados e build de produção. `VITE_FIREBASE_*` vêm de Actions Variables quando existem; placeholders são aceitos somente para validar o bundle e não há publicação desses artefatos nem job de deploy.
+- O fluxo não altera Firebase remoto, não publica `firestore.rules` e não faz deploy Pages. O procedimento de configuração, perfil admin, domínio autorizado e roteiro de pós-publicação estão em `docs/publicacao-fase-5.md`.
+
 As Rules validam UID/identidade, perfil ativo, campos permitidos, IDs determinísticos, referência ao snapshot, transição rascunho→envio, avaliação única e nota individual até o máximo privado. Como Rules não oferecem iteração geral sobre mapas/listas dinâmicos, não provam que valores das respostas sejam textos não vazios nem que o resumo agregado corresponda matematicamente à soma das notas individuais; validações de conteúdo e cálculo agregado também são feitas no cliente autenticado. Não há servidor privilegiado nesta fase.
 
 ## Limites e evolução
 
-A demonstração local e o portal Firebase são modos separados; falhas Firebase nunca carregam dados de `localStorage`. O frontend Firebase permanece desativado até o usuário escolhê-lo e configurar `VITE_FIREBASE_*`. Configuração real, criação de contas no Auth Console, deploy e publicação de Rules não fazem parte deste worktree. Não há Cloud Functions, Admin SDK no frontend ou autenticação personalizada.
+A demonstração local e o portal Firebase são modos separados; falhas Firebase nunca carregam dados de `localStorage`. O modo de desenvolvimento abre a demo e builds de produção abrem diretamente o portal Firebase; configuração real e provisionamento no Console ainda dependem do responsável. Deploy e publicação de Rules não fazem parte deste worktree. Não há Cloud Functions, Admin SDK no frontend ou autenticação personalizada.
 
 Eventos e histórico produzidos por clientes não constituem trilha de auditoria inviolável. Um administrador autorizado pode alterar perfis, conteúdo e avaliações permitidos pelas Rules; não há serviço privilegiado append-only que prove autoria ou ordem dos atos. Firebase Auth e Security Rules não substituem retenção/auditoria confiável. Esta fase não configura nem acessa Supabase.

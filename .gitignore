@@ -3,6 +3,7 @@ dist/
 coverage/
 security-test-results.json
 integration-test-results.json
+unit-test-results.json
 .env
 .env.*
 !.env.example

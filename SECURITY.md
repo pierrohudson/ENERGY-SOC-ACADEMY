@@ -38,7 +38,8 @@ Essas proteções evitam alterações acidentais via interface, não adulteraç�
 
 ## Antes de produção
 
-- Configurar as quatro `VITE_FIREBASE_*` como Actions Variables, nunca valores privilegiados; provisionar Auth users, admin e módulos manualmente no Console.
-- Revisar Rules e fluxo no Emulator antes de qualquer publicação/deploy explícitos. Esta fase não publicou Rules nem Pages.
+- O build de produção abre somente o portal Firebase; a demonstração local é carregada em desenvolvimento. A validação do bundle rejeita fixtures, critérios privados, UID administrativo e credenciais de teste.
+- Configurar as quatro `VITE_FIREBASE_*` como Actions Variables, nunca valores privilegiados; provisionar Auth users, admin e módulos manualmente no Console conforme `docs/publicacao-fase-5.md`. Builds com placeholders são apenas smoke checks e não são publicáveis.
+- Adicionar `pierrohudson.github.io` à lista de domínios autorizados do Firebase Auth. A URL do Pages usa o caminho `/ENERGY-SOC-ACADEMY/`, mas o domínio autorizado é somente o hostname.
+- Revisar Rules e fluxo no Emulator antes de qualquer publicação/deploy explícitos. O workflow desta fase não contém job de deploy, não publica Rules e não muda o Firebase remoto. Permanecer no Spark; não habilitar Blaze.
 - Planejar auditoria confiável, política de retenção e validação de dados fora do cliente, se e quando aprovadas.
-- Não ativar Blaze, implantar regras nem configurar serviços remotos nesta fase.
