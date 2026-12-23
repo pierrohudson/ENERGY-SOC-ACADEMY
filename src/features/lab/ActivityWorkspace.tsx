@@ -225,7 +225,7 @@ export default function ActivityWorkspace({
       () => {
         setSavedNotice(submit
           ? 'Atividade enviada para correção.'
-          : operations ? 'Rascunho salvo no Firebase.' : 'Rascunho salvo neste navegador.')
+            : persistenceMode === 'firebase' ? 'Rascunho salvo no Firebase.' : 'Rascunho salvo neste navegador.')
         if (submit) setStudentSubmissionId(activeStudentSubmission.id)
       },
     )
@@ -352,7 +352,7 @@ export default function ActivityWorkspace({
               </div>
             </section>
             <div className="form-actions">
-              <span className="local-hint"><LockKeyhole size={14} /> {operations ? 'Critérios privados; persistido no Firebase.' : 'Persistido somente neste navegador.'}</span>
+              <span className="local-hint"><LockKeyhole size={14} /> {persistenceMode === 'firebase' ? 'Critérios privados; persistido no Firebase.' : 'Persistido somente neste navegador.'}</span>
               <button className="button button-outline" onClick={() => setEditingActivity(null)} type="button">Cancelar</button>
               <button className="button button-primary" type="submit"><Save size={15} /> Salvar atividade</button>
             </div>
