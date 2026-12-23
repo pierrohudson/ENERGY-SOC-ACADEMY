@@ -163,8 +163,7 @@ service cloud.firestore {
         && data.sourceSubmissionId is string
         && source.studentId == studentId
         && source.activityId == data.activityId
-        && source.versionId == data.versionId
-        && publishedActivityVersionExists(data.activityId, data.versionId)
+        && source.versionId == data.versionId;
     }
 
     function validAnswers(answers, questionIds, isSubmitted) {
