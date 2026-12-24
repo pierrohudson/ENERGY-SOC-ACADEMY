@@ -20,7 +20,7 @@ Abra a URL local apresentada pelo Vite. **Entrar com Firebase** abre autenticaç
 Para experimentar o fluxo:
 
 1. No modo aluno, abra o Laboratório e selecione a atividade fictícia Sophos XDR. Leia e pesquise nos logs, inicie a atividade, responda e salve um rascunho ou envie para correção.
-2. No modo instrutor, crie/edite atividades, adicione logs e perguntas com critérios, libere-as e corrija tentativas da fila.
+2. No modo instrutor, crie/edite atividades (logs são opcionais e perguntas podem coexistir com ou sem evidência), libere-as e corrija tentativas identificadas por perfil/UID. No portal Firebase, o menu **Alunos** vincula perfis Firestore a UIDs já existentes no Firebase Auth.
 3. Volte ao modo aluno para consultar pontuação, comentários individuais e feedback geral. Se o instrutor solicitar revisão, inicie uma nova tentativa no histórico.
 
 As alterações ficam no `localStorage` deste navegador e permanecem após recarregar a página. O botão **Restaurar demonstração** pede confirmação e repõe o conteúdo fictício inicial, descartando alterações locais.

@@ -1,6 +1,16 @@
 # Changelog
 
+## Melhorias de atividades, desempenho e gerenciamento de alunos
+
+- Atividades aceitam zero logs; novos exercícios podem ser teóricos, com perguntas mantidas independentemente das evidências. O Monaco só aparece quando há logs.
+- Desempenho permite expandir tentativas para consultar respostas, nota individual por questão, feedback individual/geral e histórico.
+- Adicionado menu administrativo de alunos: consulta, cadastro/edição do perfil Firestore por UID Auth existente e ativação/desativação. Não cria contas Auth.
+- Indicadores admin consolidados, histórico detalhado e identificação de aluno por nome/UID na fila de correção.
+- Textos de armazenamento local/dados fictícios ficam restritos ao modo demonstrativo. Security Rules existentes não foram alteradas.
+- Testes locais usam exclusivamente dados fictícios; validação Auth/Firestore Emulator depende do GitHub Actions, pois Firebase CLI não está instalada neste Codespace.
+
 ## Correção de login admin e banco Firestore vazio
+
 
 - Substituída a consulta administrativa `collectionGroup('submissions')`, negada pelas Rules de caminho atuais, por consultas por perfil e UID sem alterar Rules.
 - Adicionado teste no Emulator com somente perfil admin, que verifica a negação exata `permission-denied` do collection group e o carregamento vazio pela abordagem corrigida; adicionado teste de logout na tela de erro.
