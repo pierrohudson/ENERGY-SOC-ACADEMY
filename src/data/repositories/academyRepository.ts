@@ -16,6 +16,11 @@ export interface AcademyRepository {
   listProfiles?(): Promise<Profile[]>
   listSubmissions(studentId: string): Promise<Submission[]>
   saveStudentProfile?(input: { id: string; displayName: string; active: boolean }): Promise<Profile[]>
+  setModuleArchived?(moduleId: string, archived: boolean): Promise<AcademyState>
+  setActivityArchived?(activityId: string, archived: boolean): Promise<AcademyState>
+  setActivityArchived?(activityId: string, archived: boolean): Promise<AcademyState>
+  deleteModule?(moduleId: string): Promise<never>
+  deleteActivity?(activityId: string): Promise<never>
   getEvaluation(submissionId: string): Promise<Evaluation | null>
 }
 
@@ -41,4 +46,5 @@ export interface AcademyOperations {
     answers: AnswerEvaluation[],
     feedback: string,
   ): AcademyState | Promise<AcademyState>
+  setActivityArchived?(activityId: string, archived: boolean): Promise<AcademyState>
 }

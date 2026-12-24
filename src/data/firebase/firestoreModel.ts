@@ -20,6 +20,8 @@ export interface FirestoreModuleDocument {
   description: string
   position: number
   published: boolean
+  archived?: boolean
+  archivedPublished?: boolean
   updatedAt: Timestamp
 }
 
@@ -29,6 +31,8 @@ export interface FirestoreActivityDocument {
   description: string
   published: boolean
   currentVersion: string
+  archived?: boolean
+  archivedPublished?: boolean
   updatedAt: Timestamp
 }
 

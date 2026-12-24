@@ -36,7 +36,10 @@ service cloud.firestore {
 
     function validModule(data) {
       return data.keys().hasAll(['title', 'description', 'position', 'published', 'updatedAt'])
-        && data.keys().hasOnly(['title', 'description', 'position', 'published', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'description', 'position', 'published', 'archived', 'archivedPublished', 'updatedAt'])
+        && (!data.keys().hasAny(['archived']) || data.archived is bool)
+        && (!data.keys().hasAny(['archivedPublished']) || data.archivedPublished is bool)
+        && (!(data.keys().hasAny(['archived']) && data.archived == true) || data.published == false)
         && data.title is string
         && data.title.size() > 0
         && data.title.size() <= 200
@@ -53,8 +56,10 @@ service cloud.firestore {
           'moduleId', 'title', 'description', 'published', 'currentVersion', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'moduleId', 'title', 'description', 'published', 'currentVersion', 'updatedAt'
+          'moduleId', 'title', 'description', 'published', 'currentVersion', 'archived', 'archivedPublished', 'updatedAt'
         ])
+        && (!data.keys().hasAny(['archived']) || data.archived is bool)
+        && (!data.keys().hasAny(['archivedPublished']) || data.archivedPublished is bool)
         && data.moduleId is string
         && data.moduleId.matches('^[A-Za-z0-9-]+$')
         && data.title is string
@@ -65,6 +70,7 @@ service cloud.firestore {
         && data.published is bool
         && data.currentVersion is string
         && data.currentVersion.matches('^v[1-9][0-9]*$')
+        && (!(data.keys().hasAny(['archived']) && data.archived == true) || data.published == false)
         && data.updatedAt == request.time;
     }
 

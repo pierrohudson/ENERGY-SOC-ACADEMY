@@ -27,15 +27,15 @@ Eventos locais registram criação/edição de atividades, rascunhos, envio, ava
 - `src/data/firebase/authRepository.ts`: e-mail/senha, persistência `browserLocalPersistence`, observação de sessão restaurada, leitura do perfil ativo e logout.
 - `src/data/firebase/firebaseAcademyRepository.ts`: carga e gravação do domínio no Firestore, com conversão/validação de documentos, novas versões, rascunhos, envio, avaliação por questão e revisão.
 - `src/data/repositories/academyRepository.ts`: contrato de leitura e operações consumido pela interface.
-- `firestore.rules`: somente o UID `TiWLittc21VFqIHYUp2Qjm7juwz2` com perfil `admin` ativo tem poderes administrativos; testes substituem o UID em memória.
+- `firestore.rules`: somente o UID `TiWLittc21VFqIHYUp2Qjm7juwz2` com perfil `admin` ativo tem poderes administrativos; testes substituem o UID em memória. Regras validam os metadados opcionais de arquivamento e continuam negando exclusão de módulos, atividades, versões e gabaritos.
 - `firebase.json`: portas locais de Auth e Firestore Emulator; não seleciona nem configura projeto remoto.
 - `tests/security/firestore.rules.test.ts` e `tests/integration/firebase-flow.test.ts`: isolamento, publicação, pontuação privada, revisão vinculada e fluxo Auth/Firestore com Emulator.
 
 ### Modelo Firestore
 
 - `profiles/{uid}`: `displayName`, `role` (`admin` ou `student`), `active`, `createdAt` e `updatedAt`. O documento administrativo é criado manualmente no Console; o administrador pode criar e desativar perfis de aluno, mas não promover perfis pela aplicação.
-- `modules/{moduleId}`: metadados e visibilidade do módulo.
-- `activities/{activityId}`: metadados e ponteiro para `currentVersion`.
+- `modules/{moduleId}`: metadados e visibilidade do módulo; `archived`/`archivedPublished` guardam arquivamento reversível e estado de publicação anterior.
+- `activities/{activityId}`: metadados, ponteiro para `currentVersion` e arquivamento reversível via `archived`/`archivedPublished`. O arquivamento não remove versões/submissões; acesso a versões históricas continua condicionado ao marcador próprio.
 - `activities/{activityId}/versions/{versionId}`: snapshot imutável, com logs e arrays paralelos `questionIds`, `questionPrompts` e `questionPoints`. Um rascunho de versão é legível só pelo admin.
 - `activities/{activityId}/answerKeys/{versionId}`: critérios e limites privados por questão; leitura/criação somente pelo admin, sem update/delete.
 - `students/{uid}/submissions/{activityId}__{attemptNumber}`: rascunho, envio ou estado de revisão. Tentativas usam caminho determinístico; `parentSubmissionId` é nulo na tentativa inicial e referencia a tentativa avaliada quando o instrutor pede revisão.

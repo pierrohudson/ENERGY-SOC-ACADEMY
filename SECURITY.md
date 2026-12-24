@@ -37,6 +37,11 @@ Essas proteções evitam alterações acidentais via interface, não adulteraç�
 - Sem Cloud Functions/Admin SDK, os registros criados por clientes não formam auditoria inviolável. Eventos client-side podem ser falsificados/omitidos pelo próprio cliente; administradores podem alterar dados que as Rules autorizam. Para evidência auditável ou checagens server-side mais fortes seria necessário outro escopo aprovado.
 - Este worktree não acessa ou altera o projeto remoto, não publica Rules, não configura Actions Variables, não faz deploy Pages e não habilita Blaze. Firebase.json configura apenas os Emulators; os testes e o uso de Auth/Firestore em ambiente futuro devem permanecer no Spark.
 
+## Arquivamento de conteúdo
+
+- Somente admin ativo pode marcar módulos e atividades como arquivados. O arquivo é reversível, mantém documentos e snapshots e oculta itens de novos acessos; tentativas próprias preservam acesso ao snapshot histórico autorizado.
+- Exclusão definitiva permanece negada nas Rules. Firestore Rules não conseguem enumerar recursivamente subcoleções para provar que não há versões, answer keys, submissões ou avaliações dependentes. Exclusão de módulo também não é oferecida se há atividades vinculadas.
+
 ## Antes de produção
 
 - O build de produção abre somente o portal Firebase; a demonstração local é carregada em desenvolvimento. A validação do bundle rejeita fixtures, critérios privados, UID administrativo e credenciais de teste.

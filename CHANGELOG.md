@@ -1,5 +1,12 @@
 # Changelog
 
+## Arquivamento administrativo de módulos e atividades
+
+- Adicionado arquivamento/restauração reversível para módulos e atividades no painel admin; conteúdo arquivado sai da disponibilidade para novos alunos, mantendo snapshots e histórico autorizado.
+- Preservado estado publicado anterior na restauração. Arquivar módulos/atividades não exclui documentos ou subcoleções.
+- Exclusão definitiva continua bloqueada na UI, repositório e Security Rules por não haver garantia segura de ausência de dependências/histórico.
+- Adicionados testes de regressão de Rules e operações admin; nenhuma Rules foi publicada.
+
 ## Melhorias de atividades, desempenho e gerenciamento de alunos
 
 - Atividades aceitam zero logs; novos exercícios podem ser teóricos, com perguntas mantidas independentemente das evidências. O Monaco só aparece quando há logs.

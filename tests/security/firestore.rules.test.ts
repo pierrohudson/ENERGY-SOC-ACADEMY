@@ -315,6 +315,23 @@ suite('Firestore Security Rules', () => {
     }))
   })
 
+  it('allows admin archive and restore metadata while denying student changes and permanent deletes', async () => {
+    const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
+    const studentDb = environment.authenticatedContext(STUDENT_A).firestore()
+    const moduleRef = doc(adminDb, 'modules', 'demo-module-a')
+    const activityRef = doc(adminDb, 'activities', 'demo-activity-a')
+
+    await assertSucceeds(updateDoc(moduleRef, { archived: true, updatedAt: serverTimestamp() }))
+    await assertSucceeds(updateDoc(activityRef, { archived: true, published: false, updatedAt: serverTimestamp() }))
+    await assertSucceeds(updateDoc(activityRef, { archived: false, published: true, updatedAt: serverTimestamp() }))
+    await assertFails(updateDoc(doc(studentDb, 'modules', 'demo-module-a'), { archived: true, updatedAt: serverTimestamp() }))
+    await assertFails(updateDoc(doc(studentDb, 'activities', 'demo-activity-a'), { archived: true, published: false, updatedAt: serverTimestamp() }))
+    await assertFails(deleteDoc(moduleRef))
+    await assertFails(deleteDoc(activityRef))
+    await assertFails(deleteDoc(doc(adminDb, 'activities', 'demo-activity-a', 'versions', 'v1')))
+    await assertFails(deleteDoc(doc(adminDb, 'activities', 'demo-activity-a', 'answerKeys', 'v1')))
+  })
+
   it('restricts profile administration and content access to the configured admin UID', async () => {
     const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
     const studentDb = environment.authenticatedContext(STUDENT_A).firestore()

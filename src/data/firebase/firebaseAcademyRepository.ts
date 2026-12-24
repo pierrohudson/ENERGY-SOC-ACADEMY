@@ -129,6 +129,7 @@ function mapModule(id: string, value: unknown): LearningModule {
     description: stringField(data, 'description', `modules/${id}`),
     position: numberField(data, 'position', `modules/${id}`),
     published: booleanField(data, 'published', `modules/${id}`),
+    archived: data.archived === true,
   }
 }
 
@@ -265,13 +266,14 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
       getDocs(modulesQuery),
       getDocs(activitiesQuery),
     ])
-    const modules = moduleSnapshots.docs.map((item) => mapModule(item.id, item.data()))
+    const allModules = moduleSnapshots.docs.map((item) => mapModule(item.id, item.data()))
+    const modules = this.role === 'admin' ? allModules : allModules.filter((module) => !module.archived)
     const visibleModuleIds = new Set(modules.map((module) => module.id))
-    const accessibleActivitySnapshots = this.role === 'admin'
-      ? activitySnapshots.docs
-      : activitySnapshots.docs.filter((item) => visibleModuleIds.has(
-        stringField(record(item.data(), `activities/${item.id}`), 'moduleId', `activities/${item.id}`),
-      ))
+    const accessibleActivitySnapshots = activitySnapshots.docs.filter((item) => {
+      const raw = record(item.data(), `activities/${item.id}`)
+      const moduleId = stringField(raw, 'moduleId', `activities/${item.id}`)
+      return this.role === 'admin' || (raw.archived !== true && visibleModuleIds.has(moduleId))
+    })
     const activityData = new Map<string, LoadedActivityData>()
     const activities = await Promise.all(accessibleActivitySnapshots.map(async (item) => {
       const metadata = record(item.data(), `activities/${item.id}`)
@@ -290,6 +292,7 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
         ...parsed,
         id: item.id,
         published: booleanField(metadata, 'published', `activities/${item.id}`),
+        archived: metadata.archived === true,
         updatedAt: timestampField(metadata, 'updatedAt', `activities/${item.id}`),
       }
       const snapshot: ActivitySnapshot = {
@@ -467,6 +470,53 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     return (await this.load()).evaluations.find((evaluation) => evaluation.submissionId === submissionId) ?? null
   }
 
+  async setModuleArchived(moduleId: string, archived: boolean): Promise<AcademyState> {
+    if (this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode arquivar módulos.')
+    const { firestore } = getFirebaseClient()
+    const moduleRef = doc(firestore, 'modules', moduleId)
+    const moduleSnapshot = await getDoc(moduleRef)
+    if (!moduleSnapshot.exists()) throw new Error('O módulo não existe.')
+    const previousPublished = moduleSnapshot.data().archived === true
+      ? moduleSnapshot.data().archivedPublished === true
+      : moduleSnapshot.data().published === true
+    await updateDoc(moduleRef, {
+      archived,
+      published: archived ? false : previousPublished,
+      archivedPublished: archived ? previousPublished : false,
+      updatedAt: serverTimestamp(),
+    })
+    return this.load()
+  }
+
+  async setActivityArchived(activityId: string, archived: boolean): Promise<AcademyState> {
+    if (this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode arquivar atividades.')
+    const { firestore } = getFirebaseClient()
+    const activityRef = doc(firestore, 'activities', activityId)
+    const current = await getDoc(activityRef)
+    if (!current.exists()) throw new Error('A atividade não existe.')
+    const metadata = current.data()
+    const previousPublished = metadata.archived === true
+      ? metadata.archivedPublished === true
+      : metadata.published === true
+    await updateDoc(activityRef, {
+      archived,
+      published: archived ? false : previousPublished,
+      archivedPublished: archived ? previousPublished : false,
+      updatedAt: serverTimestamp(),
+    })
+    return this.load()
+  }
+
+  async deleteModule(_moduleId: string): Promise<never> {
+    if (this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode excluir módulos.')
+    throw new Error('Exclusão definitiva indisponível: é necessário garantir que não existam atividades vinculadas.')
+  }
+
+  async deleteActivity(_activityId: string): Promise<never> {
+    if (this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode excluir atividades.')
+    throw new Error('Exclusão definitiva indisponível para preservar versões, tentativas e avaliações imutáveis.')
+  }
+
   async saveModule(input: {
     id?: string
     title: string
@@ -481,11 +531,17 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     const id = input.id ?? `module-${crypto.randomUUID()}`
     if (!/^[A-Za-z0-9-]+$/.test(id)) throw new Error('O ID do módulo não é válido para o Firestore.')
     const { firestore } = getFirebaseClient()
-    await setDoc(doc(firestore, 'modules', id), {
+    const moduleRef = doc(firestore, 'modules', id)
+    const moduleSnapshot = await getDoc(moduleRef)
+    if (moduleSnapshot.exists() && moduleSnapshot.data().archived === true) {
+      throw new Error('Restaure o módulo antes de editá-lo.')
+    }
+    await setDoc(moduleRef, {
       title: input.title.trim(),
       description: input.description.trim(),
       position: input.position,
       published: input.published,
+      archived: false,
       updatedAt: serverTimestamp(),
     })
     return this.load()
@@ -501,6 +557,9 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     const currentVersion = activitySnapshot.exists()
       ? stringField(record(activitySnapshot.data(), `activities/${activityId}`), 'currentVersion', `activities/${activityId}`)
       : 'v0'
+    if (activitySnapshot.exists() && activitySnapshot.data().archived === true) {
+      throw new Error('Restaure a atividade antes de editá-la.')
+    }
     const currentVersionNumber = /^v([1-9][0-9]*)$/.exec(currentVersion)
     if (activitySnapshot.exists() && !currentVersionNumber) throw new Error('A atividade possui versão atual inválida.')
     const nextVersion = activitySnapshot.exists() ? Number(currentVersionNumber?.[1]) + 1 : 1

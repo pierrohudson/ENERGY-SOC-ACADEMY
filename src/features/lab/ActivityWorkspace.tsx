@@ -75,6 +75,7 @@ export default function ActivityWorkspace({
   persistenceMode: 'demo' | 'firebase'
 }) {
   const [selectedActivityId, setSelectedActivityId] = useState('')
+  const [showArchivedActivities, setShowArchivedActivities] = useState(false)
   const [editingActivity, setEditingActivity] = useState<ActivityInput | null>(null)
   const [selectedSubmissionId, setSelectedSubmissionId] = useState('')
   const [studentActivityId, setStudentActivityId] = useState('')
@@ -466,18 +467,27 @@ export default function ActivityWorkspace({
           <button className="button button-primary" disabled={state.modules.length === 0} onClick={() => setEditingActivity(activityInput(undefined, state.modules[0]?.id ?? ''))}><Plus size={16} /> Nova atividade</button>
         </div>
         {savedNotice && <div className="success-message"><Check size={16} /> {savedNotice}</div>}
+        {persistenceMode === 'firebase' && <button className="text-button" onClick={() => setShowArchivedActivities((value) => !value)}>{showArchivedActivities ? 'Ocultar arquivadas' : 'Ver arquivadas'}</button>}
         <section className="panel activity-list-panel">
           <div className="list-heading"><div>ATIVIDADE / MÓDULO</div><div>VERSÃO</div><div>LIBERAÇÃO</div><div>AGUARDANDO CORREÇÃO</div><div /></div>
-          {state.activities.map((activity) => (
+          {state.activities.filter((activity) => showArchivedActivities || !activity.archived).map((activity) => (
             <div className="activity-list-row" key={activity.id}>
               <div className="activity-list-main"><strong>{activity.title}</strong><span>{moduleNames.get(activity.moduleId) ?? 'Módulo removido'} · {activity.questions.length} perguntas · {activity.logs.length} logs</span></div>
               <span className="version-badge">v{activity.version}</span>
-              <span className={activity.published ? 'published-badge' : 'draft-badge'}>{activity.published ? 'Liberada' : 'Rascunho'}</span>
+              <span className={activity.archived ? 'draft-badge' : activity.published ? 'published-badge' : 'draft-badge'}>{activity.archived ? 'Arquivada' : activity.published ? 'Liberada' : 'Rascunho'}</span>
               <span className="queue-count">{state.submissions.filter((item) => item.activityId === activity.id && item.status === 'submitted').length}</span>
-              <button className="button button-outline button-small" onClick={() => setEditingActivity(activityInput(activity))}>Editar</button>
+              <button className="button button-outline button-small" disabled={activity.archived} onClick={() => setEditingActivity(activityInput(activity))}>Editar</button>
+              {persistenceMode === 'firebase' && <>
+                <button className="button button-outline button-small" onClick={() => {
+                  const verb = activity.archived ? 'restaurar' : 'arquivar'
+                  if (!window.confirm(`Deseja ${verb} a atividade “${activity.title}”? Respostas, notas e histórico serão preservados.`)) return
+                  run(() => actions.setActivityArchived?.(activity.id, !activity.archived) ?? Promise.reject(new Error('Operação de arquivamento indisponível.')))
+                }}>{activity.archived ? 'Restaurar' : 'Arquivar'}</button>
+              </>}
             </div>
           ))}
-          {state.activities.length === 0 && <p className="empty-state">Ainda não há atividades. Crie uma para iniciar o laboratório.</p>}
+          {state.activities.filter((activity) => showArchivedActivities || !activity.archived).length === 0 && <p className="empty-state">Nenhuma atividade nesta lista.</p>}
+          <p className="local-hint">Exclusão definitiva desativada para preservar versões, respostas, notas e histórico autorizado.</p>
         </section>
         <section className="panel correction-panel">
           <div className="panel-heading"><div><div className="eyebrow">FILA DE CORREÇÃO</div><h2>Respostas enviadas</h2></div><span className="queue-count">{submittedSubmissions.length}</span></div>

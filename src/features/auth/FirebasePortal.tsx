@@ -50,6 +50,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
   const [moduleDescription, setModuleDescription] = useState('')
   const [modulePosition, setModulePosition] = useState('0')
   const [modulePublished, setModulePublished] = useState(true)
+  const [showArchivedModules, setShowArchivedModules] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [profileUid, setProfileUid] = useState('')
@@ -351,7 +352,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
             </section>
             <section className="panel firebase-data-panel">
               <div className="panel-heading"><div><div className="eyebrow">CONTEÚDO AUTORIZADO</div><h2>Módulos</h2></div><button className="text-button" onClick={() => setPage('modules')}>Ver módulos <ArrowRight size={15} /></button></div>
-              {academy.modules.slice().sort((left, right) => left.position - right.position).map((module) => (
+              {academy.modules.filter((module) => !module.archived).slice().sort((left, right) => left.position - right.position).map((module) => (
                 <div className="module-row" key={module.id}>
                   <div className="module-number">{String(module.position).padStart(2, '0')}</div>
                   <div className="module-info"><strong>{module.title}</strong><span>{academy.activities.filter((item) => item.moduleId === module.id && item.published).length} atividades liberadas</span></div>
@@ -392,22 +393,31 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
               </div>
               <div className="form-actions"><span className="local-hint">Módulos arquivados não são excluídos; tentativas existentes preservam seus snapshots.</span><button className="button button-primary" disabled={busy} type="submit">{moduleId ? 'Salvar módulo' : 'Criar módulo'}</button></div>
             </form>}
+            {session.profile.role === 'admin' && <button className="text-button" onClick={() => setShowArchivedModules((value) => !value)}>{showArchivedModules ? 'Ocultar arquivados' : 'Ver arquivados'}</button>}
             <section className="panel firebase-data-panel">
-              {academy.modules.slice().sort((left, right) => left.position - right.position).map((module) => (
+              {academy.modules.filter((module) => showArchivedModules || !module.archived).slice().sort((left, right) => left.position - right.position).map((module) => (
                 <div className="module-row" key={module.id}>
                   <div className="module-number">{String(module.position).padStart(2, '0')}</div>
                   <div className="module-info"><strong>{module.title}</strong><span>{module.description}</span></div>
-                  <div className="module-status">{module.published ? 'Disponível' : 'Rascunho'}</div>
-                  {session.profile.role === 'admin' && <button className="button button-outline button-small" onClick={() => {
-                    setModuleId(module.id)
-                    setModuleTitle(module.title)
-                    setModuleDescription(module.description)
-                    setModulePosition(String(module.position))
-                    setModulePublished(module.published)
-                  }}>Editar</button>}
+                  <div className="module-status">{module.archived ? 'Arquivado' : module.published ? 'Disponível' : 'Rascunho'}</div>
+                  {session.profile.role === 'admin' && <>
+                    <button className="button button-outline button-small" disabled={module.archived} onClick={() => {
+                      setModuleId(module.id)
+                      setModuleTitle(module.title)
+                      setModuleDescription(module.description)
+                      setModulePosition(String(module.position))
+                      setModulePublished(module.published)
+                    }}>Editar</button>
+                    <button className="button button-outline button-small" onClick={() => {
+                      const verb = module.archived ? 'restaurar' : 'arquivar'
+                      if (!window.confirm(`Deseja ${verb} o módulo “${module.title}”? Os dados vinculados serão preservados.`)) return
+                      void repository.setModuleArchived?.(module.id, !module.archived).then(setAcademy).catch((archiveError: unknown) => setError(archiveError instanceof Error ? archiveError.message : 'Não foi possível alterar o módulo.'))
+                    }}>{module.archived ? 'Restaurar' : 'Arquivar'}</button>
+                  </>}
                 </div>
               ))}
-              {academy.modules.length === 0 && <p className="empty-state">Nenhum módulo disponível.</p>}
+              {academy.modules.filter((module) => showArchivedModules || !module.archived).length === 0 && <p className="empty-state">Nenhum módulo nesta lista.</p>}
+              {session.profile.role === 'admin' && <p className="local-hint">Exclusão definitiva desativada: módulos com atividades vinculadas não podem ser removidos; arquivar preserva o histórico.</p>}
             </section>
           </div>
         ) : (
