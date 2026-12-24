@@ -10,6 +10,7 @@ export interface Profile {
   id: string
   displayName: string
   role: UserRole
+  active?: boolean
 }
 
 export interface LearningModule {

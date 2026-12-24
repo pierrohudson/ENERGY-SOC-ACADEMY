@@ -5,6 +5,7 @@ import {
   BookOpen,
   GraduationCap,
   LayoutDashboard,
+  UserRound,
   LogOut,
   Menu,
   Moon,
@@ -20,15 +21,16 @@ import {
   signOutCurrentUser,
   type FirebaseSession,
 } from '../../data/firebase/authRepository'
-import type { AcademyState, UserRole } from '../../types/domain'
+import type { AcademyState, Profile, UserRole } from '../../types/domain'
 
-type FirebasePage = 'overview' | 'modules' | 'activities' | 'progress'
+type FirebasePage = 'overview' | 'modules' | 'activities' | 'progress' | 'students'
 
-const pages: { id: FirebasePage; label: string; icon: typeof LayoutDashboard }[] = [
+const pages: { id: FirebasePage; label: string; icon: typeof LayoutDashboard; adminOnly?: boolean }[] = [
   { id: 'overview', label: 'Visão geral', icon: LayoutDashboard },
   { id: 'modules', label: 'Módulos', icon: BookOpen },
   { id: 'activities', label: 'Laboratório', icon: Activity },
   { id: 'progress', label: 'Desempenho', icon: GraduationCap },
+  { id: 'students', label: 'Alunos', icon: UserRound, adminOnly: true },
 ]
 
 export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {}) {
@@ -49,6 +51,11 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
   const [modulePosition, setModulePosition] = useState('0')
   const [modulePublished, setModulePublished] = useState(true)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [profiles, setProfiles] = useState<Profile[]>([])
+  const [profileUid, setProfileUid] = useState('')
+  const [profileName, setProfileName] = useState('')
+  const [profileActive, setProfileActive] = useState(true)
+  const [editingProfileUid, setEditingProfileUid] = useState('')
   const role: UserRole = session?.profile.role === 'admin' ? 'instructor' : 'student'
   const repository = useMemo(
     () => session ? new FirebaseAcademyRepository(session.user.uid, session.profile.role) : null,
@@ -89,9 +96,15 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
     setLoadingData(true)
     setAcademy(null)
     setError(null)
-    void repository.load()
-      .then((state) => {
-        if (active) setAcademy(state)
+    void Promise.all([
+      repository.load(),
+      session.profile.role === 'admin' && repository.listProfiles ? repository.listProfiles() : Promise.resolve([]),
+    ])
+      .then(([state, loadedProfiles]) => {
+        if (active) {
+          setAcademy(state)
+          if (session.profile.role === 'admin') setProfiles(loadedProfiles)
+        }
       })
       .catch((loadError: unknown) => {
         if (active) setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar os dados autorizados.')
@@ -126,6 +139,37 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
       if (returnToDemo && onLeave) onLeave()
     } catch (logoutError) {
       setError(logoutError instanceof Error ? logoutError.message : 'Não foi possível encerrar a sessão.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveStudentProfile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!repository?.saveStudentProfile) return
+    setBusy(true)
+    setError(null)
+    try {
+      setProfiles(await repository.saveStudentProfile({ id: profileUid.trim(), displayName: profileName, active: profileActive }))
+      setProfileUid('')
+      setProfileName('')
+      setProfileActive(true)
+      setEditingProfileUid('')
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Não foi possível salvar o perfil do aluno.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function loadProfiles() {
+    if (!repository?.listProfiles) return
+    setBusy(true)
+    setError(null)
+    try {
+      setProfiles(await repository.listProfiles())
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Não foi possível consultar os perfis de alunos.')
     } finally {
       setBusy(false)
     }
@@ -178,7 +222,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
         </div>
         <div className="nav-caption">APRENDIZAGEM</div>
         <nav aria-label="Navegação principal" className="main-nav">
-          {pages.map(({ id, label, icon: Icon }) => (
+          {pages.filter((item) => !item.adminOnly || session?.profile.role === 'admin').map(({ id, label, icon: Icon }) => (
             <button
               aria-current={page === id ? 'page' : undefined}
               className={`nav-item ${page === id ? 'nav-item-active' : ''}`}
@@ -266,6 +310,32 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
             role={role}
             state={academy}
           />
+        ) : page === 'students' && session.profile.role === 'admin' ? (
+          <div className="page-content">
+            <div className="lab-heading"><div className="eyebrow">ADMINISTRAÇÃO · PERFIS FIREBASE</div><h1>Gerenciamento de alunos</h1><p>Vincule um UID existente do Firebase Auth a um perfil Firestore. A criação de contas Auth continua manual.</p></div>
+            <form className="panel firebase-module-form" onSubmit={(event) => void saveStudentProfile(event)}>
+              <div className="panel-heading"><div><div className="eyebrow">PERFIL DE ALUNO</div><h2>{editingProfileUid ? 'Editar aluno' : 'Cadastrar aluno'}</h2></div></div>
+              <div className="form-grid">
+                <label className="form-field">UID Firebase Auth
+                  <input disabled={Boolean(editingProfileUid)} maxLength={128} onChange={(event) => setProfileUid(event.target.value)} pattern="[A-Za-z0-9_-]{1,128}" required value={profileUid} />
+                </label>
+                <label className="form-field">Nome de exibição
+                  <input maxLength={120} onChange={(event) => setProfileName(event.target.value)} required value={profileName} />
+                </label>
+                <label className="form-field">Status
+                  <select onChange={(event) => setProfileActive(event.target.value === 'active')} value={profileActive ? 'active' : 'inactive'}>
+                    <option value="active">Ativo</option><option value="inactive">Inativo</option>
+                  </select>
+                </label>
+              </div>
+              <div className="form-actions"><span className="local-hint">Crie a conta primeiro no Firebase Auth e confira manualmente este UID no Console. Sem Admin SDK, o portal não valida se a conta existe.</span><button className="button button-outline" onClick={() => { setEditingProfileUid(''); setProfileUid(''); setProfileName(''); setProfileActive(true) }} type="button">Limpar</button><button className="button button-primary" disabled={busy} type="submit">Salvar perfil</button></div>
+            </form>
+            <section className="panel firebase-data-panel">
+              <div className="panel-heading"><div><div className="eyebrow">CONSULTA</div><h2>Alunos cadastrados</h2></div><button className="button button-outline button-small" disabled={busy} onClick={() => void loadProfiles()} type="button">Atualizar lista</button></div>
+              {profiles.map((profile) => <div className="module-row" key={profile.id}><div className="module-info"><strong>{profile.displayName}</strong><span>UID: {profile.id}</span></div><div className="module-status">{profile.active ? 'Ativo' : 'Inativo'}</div><button className="button button-outline button-small" onClick={() => { setEditingProfileUid(profile.id); setProfileUid(profile.id); setProfileName(profile.displayName); setProfileActive(profile.active ?? false) }}>Editar</button><button className="button button-outline button-small" disabled={busy} onClick={() => { setBusy(true); void repository.saveStudentProfile?.({ id: profile.id, displayName: profile.displayName, active: !profile.active }).then(setProfiles).catch((saveError: unknown) => setError(saveError instanceof Error ? saveError.message : 'Não foi possível alterar o status.')).finally(() => setBusy(false)) }}>{profile.active ? 'Desativar' : 'Ativar'}</button></div>)}
+              {profiles.length === 0 && <p className="empty-state">Carregue a lista para consultar os perfis de aluno existentes.</p>}
+            </section>
+          </div>
         ) : page === 'overview' ? (
           <div className="page-content">
             <div className="welcome-row">
@@ -342,17 +412,16 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
           </div>
         ) : (
           <div className="page-content">
-            <div className="lab-heading"><div className="eyebrow">HISTÓRICO INDIVIDUAL</div><h1>Desempenho</h1><p>Avaliações e tentativas vinculadas à conta ativa.</p></div>
+            <div className="lab-heading"><div className="eyebrow">{session.profile.role === 'admin' ? 'VISÃO CONSOLIDADA' : 'HISTÓRICO INDIVIDUAL'}</div><h1>Desempenho</h1><p>{session.profile.role === 'admin' ? 'Indicadores e histórico das atividades carregadas para correção.' : 'Avaliações e tentativas vinculadas à conta ativa.'}</p></div>
+            {session.profile.role === 'admin' && <section aria-label="Indicadores consolidados" className="stat-grid"><StatCard label="ALUNOS ATIVOS" value={String(profiles.filter((profile) => profile.active).length).padStart(2, '0')} detail="Perfis Firestore" icon={<UserRound size={19} />} /><StatCard label="TENTATIVAS" value={String(academy.submissions.length).padStart(2, '0')} detail="Histórico carregado" icon={<Activity size={19} />} /><StatCard label="AGUARDANDO CORREÇÃO" value={String(pendingCount).padStart(2, '0')} detail="Fila autorizada" icon={<GraduationCap size={19} />} /><StatCard label="MÉDIA DAS AVALIAÇÕES" value={average} detail="Notas registradas" icon={<BookOpen size={19} />} /></section>}
+            {session.profile.role === 'admin' && <button className="button button-outline button-small" onClick={() => void loadProfiles()}>Atualizar indicadores de alunos</button>}
             <section className="panel firebase-data-panel">
-              {academy.submissions.slice().sort((left, right) => right.attempt - left.attempt).map((submission) => {
+              {academy.submissions.slice().sort((left, right) => (right.submittedAt ?? right.createdAt).localeCompare(left.submittedAt ?? left.createdAt)).map((submission) => {
                 const evaluation = academy.evaluations.find((item) => item.submissionId === submission.id)
-                return <div className="activity-row" key={submission.id}>
-                  <div className="activity-type-icon"><GraduationCap size={17} /></div>
-                  <div className="activity-copy"><strong>{submission.snapshot.title}</strong><span>Tentativa {submission.attempt} · {new Date(submission.createdAt).toLocaleDateString('pt-BR')}</span></div>
-                  <span className="activity-due">{evaluation ? `${evaluation.score.toFixed(1)} / 10` : submission.status}</span>
-                </div>
+                const student = session.profile.role === 'admin' ? profiles.find((profile) => profile.id === submission.studentId) : session.profile
+                return <details className="performance-detail" key={submission.id}><summary className="activity-row"><div className="activity-type-icon"><GraduationCap size={17} /></div><div className="activity-copy"><strong>{submission.snapshot.title}</strong><span>{student?.displayName ?? `UID ${submission.studentId}`} · Tentativa {submission.attempt} · {new Date(submission.submittedAt ?? submission.createdAt).toLocaleDateString('pt-BR')}</span></div><span className="activity-due">{evaluation ? `${evaluation.score.toFixed(1)} / 10` : statusLabelForPortal(submission.status)}</span></summary><div className="performance-answers">{submission.snapshot.questions.map((question, index) => { const answer = evaluation?.answers.find((item) => item.questionId === question.id); return <article key={question.id}><h3>{String(index + 1).padStart(2, '0')} · {question.prompt}</h3><p className="locked-answer">{submission.answers[question.id] || 'Sem resposta.'}</p>{evaluation && <p className="individual-feedback"><strong>Nota:</strong> {answer?.awardedPoints ?? 0} / {question.points} pontos{answer?.feedback ? ` · Feedback: ${answer.feedback}` : ''}</p>}</article> })}{evaluation && <div className="grade-feedback"><div className="grade-display">{evaluation.score.toFixed(1)}<span> / 10</span></div><div><strong>Feedback geral</strong><p>{evaluation.feedback || 'Sem feedback geral.'}</p></div></div>}</div></details>
               })}
-              {academy.submissions.length === 0 && <p className="empty-state">Nenhuma tentativa registrada para esta conta.</p>}
+              {academy.submissions.length === 0 && <p className="empty-state">Nenhuma tentativa disponível para este perfil.</p>}
             </section>
           </div>
         )}
@@ -363,6 +432,10 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
       </main>
     </div>
   )
+}
+
+function statusLabelForPortal(status: import('../../types/domain').Submission['status']): string {
+  return { draft: 'Rascunho', submitted: 'Aguardando correção', reviewed: 'Corrigida', revision_requested: 'Revisão solicitada' }[status]
 }
 
 function StatCard({ label, value, detail, icon }: { label: string; value: string; detail: string; icon: React.ReactNode }) {

@@ -421,6 +421,44 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     }
   }
 
+  async listProfiles(): Promise<Profile[]> {
+    if (this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode consultar perfis de alunos.')
+    const { firestore } = getFirebaseClient()
+    const snapshots = await getDocs(query(collection(firestore, 'profiles'), where('role', '==', 'student')))
+    return snapshots.docs.map((snapshot) => {
+      const value = record(snapshot.data(), `profiles/${snapshot.id}`)
+      return {
+        id: snapshot.id,
+        displayName: stringField(value, 'displayName', `profiles/${snapshot.id}`),
+        role: 'student' as Profile['role'],
+        active: booleanField(value, 'active', `profiles/${snapshot.id}`),
+      }
+    }).sort((left, right) => left.displayName.localeCompare(right.displayName, 'pt-BR'))
+  }
+
+  async saveStudentProfile(input: { id: string; displayName: string; active: boolean }): Promise<Profile[]> {
+    if (this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode gerenciar perfis de alunos.')
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(input.id)) throw new Error('Informe um UID Firebase Auth válido.')
+    if (!input.displayName.trim() || input.displayName.trim().length > 120) {
+      throw new Error('Informe um nome de até 120 caracteres.')
+    }
+    const { firestore } = getFirebaseClient()
+    const profileRef = doc(firestore, 'profiles', input.id)
+    const existing = await getDoc(profileRef)
+    if (existing.exists() && stringField(record(existing.data(), `profiles/${input.id}`), 'role', `profiles/${input.id}`) !== 'student') {
+      throw new Error('O UID informado pertence a um perfil que não é de aluno.')
+    }
+    const profileData = {
+      displayName: input.displayName.trim(),
+      role: 'student' as const,
+      active: input.active,
+      ...(existing.exists() ? {} : { createdAt: serverTimestamp() }),
+      updatedAt: serverTimestamp(),
+    }
+    await setDoc(profileRef, profileData, { merge: true })
+    return this.listProfiles()
+  }
+
   async listSubmissions(studentId: string): Promise<Submission[]> {
     return (await this.load()).submissions.filter((submission) => submission.studentId === studentId)
   }
@@ -678,8 +716,8 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     if (!/^[A-Za-z0-9-]+$/.test(input.moduleId)) throw new Error('Selecione um módulo válido para a atividade.')
     if (!input.title.trim() || input.title.length > 200) throw new Error('Informe um título com até 200 caracteres.')
     if (input.description.length > 4000 || input.context.length > 8000) throw new Error('Descrição ou contexto excede o limite permitido.')
-    if (input.logs.length === 0 || input.logs.length > 20 || input.logs.some((log) => !log.rawContent.trim())) {
-      throw new Error('Adicione de 1 a 20 logs com conteúdo.')
+    if (input.logs.length > 20 || input.logs.some((log) => !log.rawContent.trim())) {
+      throw new Error('Adicione no máximo 20 logs e preencha ou remova cada log anexado.')
     }
     if (input.logs.some((log) => log.rawContent.length > 200000)) throw new Error('Cada log deve ter no máximo 200.000 caracteres.')
     if (input.questions.length === 0 || input.questions.length > 20) throw new Error('Adicione de 1 a 20 perguntas.')

@@ -22,7 +22,7 @@ Eventos locais registram criação/edição de atividades, rascunhos, envio, ava
 
 ## Fase 4: integração Firebase
 
-- `src/features/auth/FirebasePortal.tsx`: tela explicitamente selecionada de login, sessão, perfil ativo, navegação e dados Firebase. Não oferece cadastro público nem alterna persona.
+- `src/features/auth/FirebasePortal.tsx`: tela explicitamente selecionada de login, sessão, perfil ativo, navegação, gestão administrativa de perfis de aluno, desempenho individual/consolidado e dados Firebase. Não oferece cadastro público nem alterna persona; cadastro de perfil não cria conta Firebase Auth.
 - `src/data/firebase/firebaseClient.ts`: inicialização preguiçosa; conexão com Emulator é opt-in, exige project ID `demo-*` e endpoints loopback.
 - `src/data/firebase/authRepository.ts`: e-mail/senha, persistência `browserLocalPersistence`, observação de sessão restaurada, leitura do perfil ativo e logout.
 - `src/data/firebase/firebaseAcademyRepository.ts`: carga e gravação do domínio no Firestore, com conversão/validação de documentos, novas versões, rascunhos, envio, avaliação por questão e revisão.

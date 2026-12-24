@@ -13,7 +13,9 @@ export interface AcademyRepository {
   listModules(): Promise<LearningModule[]>
   listActivities(moduleId?: string): Promise<Activity[]>
   getProfile(profileId: string): Promise<Profile | null>
+  listProfiles?(): Promise<Profile[]>
   listSubmissions(studentId: string): Promise<Submission[]>
+  saveStudentProfile?(input: { id: string; displayName: string; active: boolean }): Promise<Profile[]>
   getEvaluation(submissionId: string): Promise<Evaluation | null>
 }
 
