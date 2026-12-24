@@ -16,6 +16,7 @@ import {
 import ActivityWorkspace from '../lab/ActivityWorkspace'
 import { FirebaseAcademyRepository } from '../../data/firebase/firebaseAcademyRepository'
 import {
+  createStudentAccount,
   observeAuthorizedSession,
   signInWithEmailPassword,
   signOutCurrentUser,
@@ -55,6 +56,8 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [profileUid, setProfileUid] = useState('')
+  const [studentUsername, setStudentUsername] = useState('')
+  const [studentPassword, setStudentPassword] = useState('')
   const [profileName, setProfileName] = useState('')
   const [profileActive, setProfileActive] = useState(true)
   const [editingProfileUid, setEditingProfileUid] = useState('')
@@ -152,7 +155,15 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
     setBusy(true)
     setError(null)
     try {
-      setProfiles(await repository.saveStudentProfile({ id: profileUid.trim(), displayName: profileName, active: profileActive }))
+      if (!editingProfileUid) {
+        const created = await createStudentAccount(studentUsername, studentPassword, profileName)
+        setProfileUid(created.uid)
+        setStudentUsername('')
+        setStudentPassword('')
+      } else {
+        await repository.saveStudentProfile({ id: profileUid.trim(), displayName: profileName, active: profileActive })
+      }
+      setProfiles(await repository.listProfiles?.() ?? [])
       setProfileUid('')
       setProfileName('')
       setProfileActive(true)
@@ -313,23 +324,29 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
           />
         ) : page === 'students' && session.profile.role === 'admin' ? (
           <div className="page-content">
-            <div className="lab-heading"><div className="eyebrow">ADMINISTRAÇÃO · PERFIS FIREBASE</div><h1>Gerenciamento de alunos</h1><p>Vincule um UID existente do Firebase Auth a um perfil Firestore. A criação de contas Auth continua manual.</p></div>
+            <div className="lab-heading"><div className="eyebrow">ADMINISTRAÇÃO · PERFIS FIREBASE</div><h1>Gerenciamento de alunos</h1><p>Crie a conta e o perfil do aluno sem encerrar a sessão administrativa.</p></div>
             <form className="panel firebase-module-form" onSubmit={(event) => void saveStudentProfile(event)}>
               <div className="panel-heading"><div><div className="eyebrow">PERFIL DE ALUNO</div><h2>{editingProfileUid ? 'Editar aluno' : 'Cadastrar aluno'}</h2></div></div>
               <div className="form-grid">
-                <label className="form-field">UID Firebase Auth
-                  <input disabled={Boolean(editingProfileUid)} maxLength={128} onChange={(event) => setProfileUid(event.target.value)} pattern="[A-Za-z0-9_-]{1,128}" required value={profileUid} />
-                </label>
+                {!editingProfileUid && <>
+                  <label className="form-field">Usuário
+                    <input autoComplete="off" maxLength={32} onChange={(event) => setStudentUsername(event.target.value)} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,31}" required value={studentUsername} />
+                  </label>
+                  <label className="form-field">Senha
+                    <input autoComplete="new-password" minLength={8} maxLength={128} onChange={(event) => setStudentPassword(event.target.value)} required type="password" value={studentPassword} />
+                  </label>
+                </>}
+                {editingProfileUid && <label className="form-field">UID Firebase Auth<input disabled value={profileUid} /></label>}
                 <label className="form-field">Nome de exibição
                   <input maxLength={120} onChange={(event) => setProfileName(event.target.value)} required value={profileName} />
                 </label>
-                <label className="form-field">Status
+                {editingProfileUid && <label className="form-field">Status
                   <select onChange={(event) => setProfileActive(event.target.value === 'active')} value={profileActive ? 'active' : 'inactive'}>
                     <option value="active">Ativo</option><option value="inactive">Inativo</option>
                   </select>
-                </label>
+                </label>}
               </div>
-              <div className="form-actions"><span className="local-hint">Crie a conta primeiro no Firebase Auth e confira manualmente este UID no Console. Sem Admin SDK, o portal não valida se a conta existe.</span><button className="button button-outline" onClick={() => { setEditingProfileUid(''); setProfileUid(''); setProfileName(''); setProfileActive(true) }} type="button">Limpar</button><button className="button button-primary" disabled={busy} type="submit">Salvar perfil</button></div>
+              <div className="form-actions"><span className="local-hint">O usuário será convertido em username@energy-soc-academy.invalid. A senha é enviada somente ao Firebase Auth.</span><button className="button button-outline" onClick={() => { setEditingProfileUid(''); setProfileUid(''); setStudentUsername(''); setStudentPassword(''); setProfileName(''); setProfileActive(true) }} type="button">Limpar</button><button className="button button-primary" disabled={busy} type="submit">{editingProfileUid ? 'Salvar perfil' : 'Criar aluno'}</button></div>
             </form>
             <section className="panel firebase-data-panel">
               <div className="panel-heading"><div><div className="eyebrow">CONSULTA</div><h2>Alunos cadastrados</h2></div><button className="button button-outline button-small" disabled={busy} onClick={() => void loadProfiles()} type="button">Atualizar lista</button></div>

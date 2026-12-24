@@ -15,12 +15,12 @@ npm install
 npm run dev
 ```
 
-Abra a URL local apresentada pelo Vite. **Entrar com Firebase** abre autenticação e-mail/senha sem cadastro público; somente contas provisionadas manualmente com perfil Firestore ativo podem entrar. **Demonstração local** continua separada, com alternância entre personas fictícias, `localStorage` e rótulo persistente. Falha de Auth/Firestore nunca troca silenciosamente para armazenamento local. Monaco Editor e workers são carregados localmente ao abrir os logs.
+Abra a URL local apresentada pelo Vite. **Entrar com Firebase** aceita usuário ou e-mail e senha; o cadastro é exclusivo do administrador. Novos alunos usam username@energy-soc-academy.invalid e recebem perfil Firestore ativo automaticamente. **Demonstração local** continua separada, com alternância entre personas fictícias, `localStorage` e rótulo persistente. Falha de Auth/Firestore nunca troca silenciosamente para armazenamento local. Monaco Editor e workers são carregados localmente ao abrir os logs.
 
 Para experimentar o fluxo:
 
 1. No modo aluno, abra o Laboratório e selecione a atividade fictícia Sophos XDR. Leia e pesquise nos logs, inicie a atividade, responda e salve um rascunho ou envie para correção.
-2. No modo instrutor, crie/edite atividades (logs são opcionais e perguntas podem coexistir com ou sem evidência), libere-as e corrija tentativas identificadas por perfil/UID. No portal Firebase, o menu **Alunos** vincula perfis Firestore a UIDs já existentes no Firebase Auth.
+2. No modo instrutor, crie/edite atividades (logs são opcionais e perguntas podem coexistir com ou sem evidência), libere-as e corrija tentativas identificadas por perfil/UID. No portal Firebase, o menu **Alunos** cria a conta Auth do aluno e o perfil Firestore automaticamente; o acesso administrativo é preservado.
 3. Volte ao modo aluno para consultar pontuação, comentários individuais e feedback geral. Se o instrutor solicitar revisão, inicie uma nova tentativa no histórico.
 
 As alterações ficam no `localStorage` deste navegador e permanecem após recarregar a página. O botão **Restaurar demonstração** pede confirmação e repõe o conteúdo fictício inicial, descartando alterações locais.
