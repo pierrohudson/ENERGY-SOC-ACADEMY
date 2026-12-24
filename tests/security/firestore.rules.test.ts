@@ -315,6 +315,31 @@ suite('Firestore Security Rules', () => {
     }))
   })
 
+  it('allows only admin soft-delete of modules and activities and preserves existing history', async () => {
+    const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
+    const studentDb = environment.authenticatedContext(STUDENT_A).firestore()
+    const moduleRef = doc(adminDb, 'modules', 'demo-module-a')
+    const activityRef = doc(adminDb, 'activities', 'demo-activity-a')
+    await assertFails(updateDoc(doc(studentDb, 'activities', 'demo-activity-a'), {
+      deletedAt: serverTimestamp(), published: false, updatedAt: serverTimestamp(),
+    }))
+    await assertSucceeds(updateDoc(activityRef, {
+      deletedAt: serverTimestamp(), published: false, updatedAt: serverTimestamp(),
+    }))
+    await assertFails(updateDoc(activityRef, {
+      deletedAt: null, published: true, updatedAt: serverTimestamp(),
+    }))
+    await assertSucceeds(getDoc(doc(adminDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1')))
+    await assertFails(setDoc(doc(studentDb, 'students', STUDENT_B, 'submissions', 'demo-activity-a__1'), {
+      studentId: STUDENT_B, activityId: 'demo-activity-a', versionId: 'v1', attemptNumber: '1',
+      parentSubmissionId: null, status: 'draft', answers: {}, createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(), submittedAt: null,
+    }))
+    await assertSucceeds(updateDoc(moduleRef, {
+      deletedAt: serverTimestamp(), published: false, updatedAt: serverTimestamp(),
+    }))
+  })
+
   it('allows admin archive and restore metadata while denying student changes and permanent deletes', async () => {
     const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
     const studentDb = environment.authenticatedContext(STUDENT_A).firestore()

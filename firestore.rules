@@ -36,7 +36,8 @@ service cloud.firestore {
 
     function validModule(data) {
       return data.keys().hasAll(['title', 'description', 'position', 'published', 'updatedAt'])
-        && data.keys().hasOnly(['title', 'description', 'position', 'published', 'archived', 'archivedPublished', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'description', 'position', 'published', 'archived', 'archivedPublished', 'deletedAt', 'updatedAt'])
+        && (!data.keys().hasAny(['deletedAt']) || data.deletedAt == null || data.deletedAt is timestamp)
         && (!data.keys().hasAny(['archived']) || data.archived is bool)
         && (!data.keys().hasAny(['archivedPublished']) || data.archivedPublished is bool)
         && (!(data.keys().hasAny(['archived']) && data.archived == true) || data.published == false)
@@ -56,8 +57,9 @@ service cloud.firestore {
           'moduleId', 'title', 'description', 'published', 'currentVersion', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'moduleId', 'title', 'description', 'published', 'currentVersion', 'archived', 'archivedPublished', 'updatedAt'
+          'moduleId', 'title', 'description', 'published', 'currentVersion', 'archived', 'archivedPublished', 'deletedAt', 'updatedAt'
         ])
+        && (!data.keys().hasAny(['deletedAt']) || data.deletedAt == null || data.deletedAt is timestamp)
         && (!data.keys().hasAny(['archived']) || data.archived is bool)
         && (!data.keys().hasAny(['archivedPublished']) || data.archivedPublished is bool)
         && data.moduleId is string
@@ -137,12 +139,14 @@ service cloud.firestore {
 
     function publishedModuleExists(moduleId) {
       return exists(/databases/$(database)/documents/modules/$(moduleId))
-        && get(/databases/$(database)/documents/modules/$(moduleId)).data.published == true;
+        && get(/databases/$(database)/documents/modules/$(moduleId)).data.published == true
+        && (!get(/databases/$(database)/documents/modules/$(moduleId)).data.keys().hasAny(['deletedAt']) || get(/databases/$(database)/documents/modules/$(moduleId)).data.deletedAt == null);
     }
 
     function currentPublishedActivityVersionExists(activityId, versionId) {
       return exists(/databases/$(database)/documents/activities/$(activityId))
         && get(/databases/$(database)/documents/activities/$(activityId)).data.published == true
+        && (!get(/databases/$(database)/documents/activities/$(activityId)).data.keys().hasAny(['deletedAt']) || get(/databases/$(database)/documents/activities/$(activityId)).data.deletedAt == null)
         && publishedModuleExists(get(/databases/$(database)/documents/activities/$(activityId)).data.moduleId)
         && get(/databases/$(database)/documents/activities/$(activityId)).data.currentVersion == versionId
         && publishedActivityVersionExists(activityId, versionId);
@@ -292,21 +296,23 @@ service cloud.firestore {
 
     match /modules/{moduleId} {
       allow read: if isAdmin()
-        || (hasActiveStudentProfile(request.auth.uid) && resource.data.published == true);
+        || (hasActiveStudentProfile(request.auth.uid) && resource.data.published == true && (!resource.data.keys().hasAny(['deletedAt']) || resource.data.deletedAt == null));
       allow create: if isAdmin()
         && validModule(request.resource.data)
         && request.resource.data.updatedAt == request.time;
-      allow update: if isAdmin() && validModule(request.resource.data);
+      allow update: if isAdmin() && validModule(request.resource.data)
+        && ((!resource.data.keys().hasAny(['deletedAt']) || resource.data.deletedAt == null) || request.resource.data.deletedAt == resource.data.deletedAt);
       allow delete: if false;
     }
 
     match /activities/{activityId} {
       allow read: if isAdmin()
-        || (hasActiveStudentProfile(request.auth.uid) && resource.data.published == true);
+        || (hasActiveStudentProfile(request.auth.uid) && resource.data.published == true && (!resource.data.keys().hasAny(['deletedAt']) || resource.data.deletedAt == null));
       allow create: if isAdmin()
         && validActivity(request.resource.data)
         && request.resource.data.updatedAt == request.time;
-      allow update: if isAdmin() && validActivity(request.resource.data);
+      allow update: if isAdmin() && validActivity(request.resource.data)
+        && ((!resource.data.keys().hasAny(['deletedAt']) || resource.data.deletedAt == null) || request.resource.data.deletedAt == resource.data.deletedAt);
       allow delete: if false;
 
       match /versions/{versionId} {

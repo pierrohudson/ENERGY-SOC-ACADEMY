@@ -17,4 +17,12 @@ describe('Firebase archive operations', () => {
   })
 })
 
-// Physical deletion remains disabled; Rules deny deletes for all persisted content.
+describe('Firebase soft deletion', () => {
+  it('rejects deletion requests from students before Firestore access', async () => {
+    const repository = new FirebaseAcademyRepository('demo-student', 'student')
+    await expect(repository.deleteModule('demo-module')).rejects.toThrow(/Somente o perfil admin/)
+    await expect(repository.deleteActivity('demo-activity')).rejects.toThrow(/Somente o perfil admin/)
+  })
+})
+
+// Soft deletion preserves documents and historical submissions.

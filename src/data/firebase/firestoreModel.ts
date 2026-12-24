@@ -22,6 +22,7 @@ export interface FirestoreModuleDocument {
   published: boolean
   archived?: boolean
   archivedPublished?: boolean
+  deletedAt?: Timestamp | null
   updatedAt: Timestamp
 }
 
@@ -33,6 +34,7 @@ export interface FirestoreActivityDocument {
   currentVersion: string
   archived?: boolean
   archivedPublished?: boolean
+  deletedAt?: Timestamp | null
   updatedAt: Timestamp
 }
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## Soft delete administrativo de conteúdo
+
+- Botões vermelhos com confirmação permitem ao admin ocultar módulos e atividades, inclusive arquivados; `deletedAt` preserva snapshots, tentativas, notas e respostas.
+- Conteúdo excluído some das listagens e não aceita novas tentativas; Security Rules impedem aluno de alterar `deletedAt` e impedem restauração após exclusão.
+- Validado em Firestore/Auth Emulators; nenhuma Rules foi publicada e nenhum deploy foi feito.
+
 ## Cadastro automatizado de alunos
 
 - Admin cadastra nome, usuário e senha; Auth secundário cria `username@energy-soc-academy.invalid`, e o Auth principal grava o perfil sem encerrar a sessão admin.

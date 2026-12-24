@@ -20,6 +20,7 @@ export interface LearningModule {
   position: number
   published: boolean
   archived?: boolean
+  deletedAt?: string | null
 }
 
 export interface ActivityLog {
@@ -45,6 +46,7 @@ export interface Activity {
   context: string
   published: boolean
   archived?: boolean
+  deletedAt?: string | null
   updatedAt: string
   logs: ActivityLog[]
   questions: ActivityQuestion[]

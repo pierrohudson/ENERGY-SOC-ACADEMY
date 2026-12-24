@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   load: vi.fn(),
   listProfiles: vi.fn(),
   saveStudentProfile: vi.fn(),
+  deleteModule: vi.fn(),
+  deleteActivity: vi.fn(),
 }))
 
 vi.mock('../../data/firebase/authRepository', () => ({
@@ -25,6 +27,7 @@ vi.mock('../../data/firebase/firebaseAcademyRepository', () => ({
     load = mocks.load
     listProfiles = mocks.listProfiles
     saveStudentProfile = mocks.saveStudentProfile
+    deleteModule = mocks.deleteModule
   },
 }))
 
@@ -50,6 +53,20 @@ describe('Firebase portal data-load errors', () => {
     mocks.saveStudentProfile.mockResolvedValue([])
     mocks.createStudentAccount.mockResolvedValue({ uid: 'demo-student-new', email: 'aluno.novo@energy-soc-academy.invalid' })
     mocks.signOutCurrentUser.mockResolvedValue(undefined)
+  })
+
+  it('soft-deletes a module only after administrator confirmation', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    mocks.load.mockResolvedValue({ schemaVersion: 1, modules: [{ id: 'demo-module', title: 'Módulo fictício', description: '', position: 1, published: true }], activities: [], submissions: [], evaluations: [], events: [] })
+    mocks.listProfiles.mockResolvedValue([])
+    mocks.deleteModule.mockResolvedValue({ schemaVersion: 1, modules: [], activities: [], submissions: [], evaluations: [], events: [] })
+    render(<FirebasePortal />)
+    await screen.findByRole('heading', { name: 'Olá, Admin fictício.' })
+    fireEvent.click(screen.getByRole('button', { name: 'Módulos' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Excluir' }))
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/histórico de atividades vinculadas será preservado/i))
+    await waitFor(() => expect(mocks.deleteModule).toHaveBeenCalledWith('demo-module'))
+    confirm.mockRestore()
   })
 
   it('creates Auth account and profile from username while retaining the administrator session', async () => {

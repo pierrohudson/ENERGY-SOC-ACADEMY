@@ -34,8 +34,8 @@ Eventos locais registram criação/edição de atividades, rascunhos, envio, ava
 ### Modelo Firestore
 
 - `profiles/{uid}`: `displayName`, `role` (`admin` ou `student`), `active`, `createdAt` e `updatedAt`. O documento administrativo é criado manualmente no Console; o administrador cria conta Auth de aluno via app secundário e grava o perfil student usando a sessão principal; não promove perfis pela aplicação.
-- `modules/{moduleId}`: metadados e visibilidade do módulo; `archived`/`archivedPublished` guardam arquivamento reversível e estado de publicação anterior.
-- `activities/{activityId}`: metadados, ponteiro para `currentVersion` e arquivamento reversível via `archived`/`archivedPublished`. O arquivamento não remove versões/submissões; acesso a versões históricas continua condicionado ao marcador próprio.
+- `modules/{moduleId}`: metadados e visibilidade do módulo; `archived`/`archivedPublished` guardam arquivamento reversível e estado de publicação anterior; `deletedAt` faz soft delete administrativo sem apagar histórico.
+- `activities/{activityId}`: metadados, ponteiro para `currentVersion`, arquivamento reversível via `archived`/`archivedPublished` e soft delete irreversível via `deletedAt`. Arquivar/excluir não remove versões/submissões; Rules bloqueiam novas tentativas após exclusão e preservam acesso ao histórico vinculado.
 - `activities/{activityId}/versions/{versionId}`: snapshot imutável, com logs e arrays paralelos `questionIds`, `questionPrompts` e `questionPoints`. Um rascunho de versão é legível só pelo admin.
 - `activities/{activityId}/answerKeys/{versionId}`: critérios e limites privados por questão; leitura/criação somente pelo admin, sem update/delete.
 - `students/{uid}/submissions/{activityId}__{attemptNumber}`: rascunho, envio ou estado de revisão. Tentativas usam caminho determinístico; `parentSubmissionId` é nulo na tentativa inicial e referencia a tentativa avaliada quando o instrutor pede revisão.

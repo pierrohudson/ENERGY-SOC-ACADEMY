@@ -470,7 +470,7 @@ export default function ActivityWorkspace({
         {persistenceMode === 'firebase' && <button className="text-button" onClick={() => setShowArchivedActivities((value) => !value)}>{showArchivedActivities ? 'Ocultar arquivadas' : 'Ver arquivadas'}</button>}
         <section className="panel activity-list-panel">
           <div className="list-heading"><div>ATIVIDADE / MÓDULO</div><div>VERSÃO</div><div>LIBERAÇÃO</div><div>AGUARDANDO CORREÇÃO</div><div /></div>
-          {state.activities.filter((activity) => showArchivedActivities || !activity.archived).map((activity) => (
+          {state.activities.filter((activity) => !activity.deletedAt && (showArchivedActivities || !activity.archived)).map((activity) => (
             <div className="activity-list-row" key={activity.id}>
               <div className="activity-list-main"><strong>{activity.title}</strong><span>{moduleNames.get(activity.moduleId) ?? 'Módulo removido'} · {activity.questions.length} perguntas · {activity.logs.length} logs</span></div>
               <span className="version-badge">v{activity.version}</span>
@@ -483,11 +483,15 @@ export default function ActivityWorkspace({
                   if (!window.confirm(`Deseja ${verb} a atividade “${activity.title}”? Respostas, notas e histórico serão preservados.`)) return
                   run(() => actions.setActivityArchived?.(activity.id, !activity.archived) ?? Promise.reject(new Error('Operação de arquivamento indisponível.')))
                 }}>{activity.archived ? 'Restaurar' : 'Arquivar'}</button>
+                <button className="button button-danger button-small" onClick={() => {
+                  if (!window.confirm(`Excluir “${activity.title}” da listagem? A atividade será ocultada, mas respostas, notas e histórico existente serão preservados.`)) return
+                  run(() => actions.deleteActivity?.(activity.id) ?? Promise.reject(new Error('Operação de exclusão indisponível.')))
+                }}>Excluir</button>
               </>}
             </div>
           ))}
           {state.activities.filter((activity) => showArchivedActivities || !activity.archived).length === 0 && <p className="empty-state">Nenhuma atividade nesta lista.</p>}
-          <p className="local-hint">Exclusão definitiva desativada para preservar versões, respostas, notas e histórico autorizado.</p>
+          <p className="local-hint">Excluir oculta novas tentativas, preservando versões, respostas, notas e histórico existentes.</p>
         </section>
         <section className="panel correction-panel">
           <div className="panel-heading"><div><div className="eyebrow">FILA DE CORREÇÃO</div><h2>Respostas enviadas</h2></div><span className="queue-count">{submittedSubmissions.length}</span></div>
@@ -652,7 +656,7 @@ export default function ActivityWorkspace({
     <div className="lab-page">
       <div className="lab-heading"><div className="eyebrow">MODO ALUNO · LABORATÓRIO</div><h1>Atividades disponíveis</h1><p>Atividades liberadas pelo instrutor para esta trilha.</p></div>
       <section className="panel activity-list-panel">
-        {state.activities.filter((activity) => activity.published).map((activity) => (
+        {state.activities.filter((activity) => activity.published && !activity.deletedAt).map((activity) => (
           <button className="available-activity" key={activity.id} onClick={() => setStudentActivityId(activity.id)}>
             <span>{activity.title}</span><small>{moduleNames.get(activity.moduleId)} · {activity.questions.length} perguntas · {activity.logs.length} logs</small>
           </button>

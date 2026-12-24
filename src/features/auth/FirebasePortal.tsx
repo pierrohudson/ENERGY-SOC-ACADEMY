@@ -412,7 +412,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
             </form>}
             {session.profile.role === 'admin' && <button className="text-button" onClick={() => setShowArchivedModules((value) => !value)}>{showArchivedModules ? 'Ocultar arquivados' : 'Ver arquivados'}</button>}
             <section className="panel firebase-data-panel">
-              {academy.modules.filter((module) => showArchivedModules || !module.archived).slice().sort((left, right) => left.position - right.position).map((module) => (
+              {academy.modules.filter((module) => !module.deletedAt && (showArchivedModules || !module.archived)).slice().sort((left, right) => left.position - right.position).map((module) => (
                 <div className="module-row" key={module.id}>
                   <div className="module-number">{String(module.position).padStart(2, '0')}</div>
                   <div className="module-info"><strong>{module.title}</strong><span>{module.description}</span></div>
@@ -430,11 +430,15 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
                       if (!window.confirm(`Deseja ${verb} o módulo “${module.title}”? Os dados vinculados serão preservados.`)) return
                       void repository.setModuleArchived?.(module.id, !module.archived).then(setAcademy).catch((archiveError: unknown) => setError(archiveError instanceof Error ? archiveError.message : 'Não foi possível alterar o módulo.'))
                     }}>{module.archived ? 'Restaurar' : 'Arquivar'}</button>
+                    <button className="button button-danger button-small" onClick={() => {
+                      if (!window.confirm(`Excluir o módulo “${module.title}”? O módulo será removido das listagens; histórico de atividades vinculadas será preservado.`)) return
+                      void repository.deleteModule?.(module.id).then(setAcademy).catch((deleteError: unknown) => setError(deleteError instanceof Error ? deleteError.message : 'Não foi possível excluir o módulo.'))
+                    }}>Excluir</button>
                   </>}
                 </div>
               ))}
-              {academy.modules.filter((module) => showArchivedModules || !module.archived).length === 0 && <p className="empty-state">Nenhum módulo nesta lista.</p>}
-              {session.profile.role === 'admin' && <p className="local-hint">Exclusão definitiva desativada: módulos com atividades vinculadas não podem ser removidos; arquivar preserva o histórico.</p>}
+              {academy.modules.filter((module) => !module.deletedAt && (showArchivedModules || !module.archived)).length === 0 && <p className="empty-state">Nenhum módulo nesta lista.</p>}
+              {session.profile.role === 'admin' && <p className="local-hint">Excluir oculta o módulo e preserva atividades e histórico vinculados.</p>}
             </section>
           </div>
         ) : (

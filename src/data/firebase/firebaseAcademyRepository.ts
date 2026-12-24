@@ -130,6 +130,7 @@ function mapModule(id: string, value: unknown): LearningModule {
     position: numberField(data, 'position', `modules/${id}`),
     published: booleanField(data, 'published', `modules/${id}`),
     archived: data.archived === true,
+    deletedAt: data.deletedAt instanceof Timestamp ? data.deletedAt.toDate().toISOString() : null,
   }
 }
 
@@ -267,12 +268,12 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
       getDocs(activitiesQuery),
     ])
     const allModules = moduleSnapshots.docs.map((item) => mapModule(item.id, item.data()))
-    const modules = this.role === 'admin' ? allModules : allModules.filter((module) => !module.archived)
+    const modules = this.role === 'admin' ? allModules.filter((module) => module.deletedAt == null) : allModules.filter((module) => !module.archived && module.deletedAt == null)
     const visibleModuleIds = new Set(modules.map((module) => module.id))
     const accessibleActivitySnapshots = activitySnapshots.docs.filter((item) => {
       const raw = record(item.data(), `activities/${item.id}`)
       const moduleId = stringField(raw, 'moduleId', `activities/${item.id}`)
-      return this.role === 'admin' || (raw.archived !== true && visibleModuleIds.has(moduleId))
+      return raw.deletedAt == null && (this.role === 'admin' || (raw.archived !== true && visibleModuleIds.has(moduleId)))
     })
     const activityData = new Map<string, LoadedActivityData>()
     const activities = await Promise.all(accessibleActivitySnapshots.map(async (item) => {
@@ -293,6 +294,7 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
         id: item.id,
         published: booleanField(metadata, 'published', `activities/${item.id}`),
         archived: metadata.archived === true,
+        deletedAt: metadata.deletedAt instanceof Timestamp ? metadata.deletedAt.toDate().toISOString() : null,
         updatedAt: timestampField(metadata, 'updatedAt', `activities/${item.id}`),
       }
       const snapshot: ActivitySnapshot = {
@@ -507,14 +509,18 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     return this.load()
   }
 
-  async deleteModule(_moduleId: string): Promise<never> {
+  async deleteModule(moduleId: string): Promise<AcademyState> {
     if (this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode excluir módulos.')
-    throw new Error('Exclusão definitiva indisponível: é necessário garantir que não existam atividades vinculadas.')
+    const { firestore } = getFirebaseClient()
+    await updateDoc(doc(firestore, 'modules', moduleId), { deletedAt: serverTimestamp(), published: false, updatedAt: serverTimestamp() })
+    return this.load()
   }
 
-  async deleteActivity(_activityId: string): Promise<never> {
+  async deleteActivity(activityId: string): Promise<AcademyState> {
     if (this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode excluir atividades.')
-    throw new Error('Exclusão definitiva indisponível para preservar versões, tentativas e avaliações imutáveis.')
+    const { firestore } = getFirebaseClient()
+    await updateDoc(doc(firestore, 'activities', activityId), { deletedAt: serverTimestamp(), published: false, updatedAt: serverTimestamp() })
+    return this.load()
   }
 
   async saveModule(input: {
@@ -533,6 +539,9 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     const { firestore } = getFirebaseClient()
     const moduleRef = doc(firestore, 'modules', id)
     const moduleSnapshot = await getDoc(moduleRef)
+    if (moduleSnapshot.exists() && moduleSnapshot.data().deletedAt != null) {
+      throw new Error('Módulo excluído não pode ser editado.')
+    }
     if (moduleSnapshot.exists() && moduleSnapshot.data().archived === true) {
       throw new Error('Restaure o módulo antes de editá-lo.')
     }
@@ -557,6 +566,9 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     const currentVersion = activitySnapshot.exists()
       ? stringField(record(activitySnapshot.data(), `activities/${activityId}`), 'currentVersion', `activities/${activityId}`)
       : 'v0'
+    if (activitySnapshot.exists() && activitySnapshot.data().deletedAt != null) {
+      throw new Error('Atividade excluída não pode ser editada.')
+    }
     if (activitySnapshot.exists() && activitySnapshot.data().archived === true) {
       throw new Error('Restaure a atividade antes de editá-la.')
     }

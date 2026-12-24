@@ -324,6 +324,8 @@ h1, h2, h3, p { margin-top: 0; }
 .editor-section-heading > div > div { display: grid; gap: 3px; }
 .editor-section-heading strong { color: var(--text-strong); font-size: 11px; }
 .editor-section-heading span { color: var(--muted); font-size: 9px; }
+.button-danger { border-color: #b42318; color: #fff; background: #b42318; }
+.button-danger:hover { border-color: #912018; color: #fff; background: #912018; }
 .button-outline { border-color: var(--border); color: var(--text); background: var(--surface); }
 .button-outline:hover { border-color: color-mix(in srgb, var(--accent) 42%, var(--border)); color: var(--accent-deep); background: var(--surface-soft); }
 .button-small { min-height: 30px; padding: 0 9px; font-size: 9px; }
