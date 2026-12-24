@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   signOutCurrentUser: vi.fn(),
   load: vi.fn(),
   listProfiles: vi.fn(),
+  saveStudentProfile: vi.fn(),
 }))
 
 vi.mock('../../data/firebase/authRepository', () => ({
@@ -21,7 +22,7 @@ vi.mock('../../data/firebase/firebaseAcademyRepository', () => ({
   FirebaseAcademyRepository: class {
     load = mocks.load
     listProfiles = mocks.listProfiles
-    saveStudentProfile = vi.fn().mockResolvedValue([])
+    saveStudentProfile = mocks.saveStudentProfile
   },
 }))
 
@@ -44,6 +45,7 @@ describe('Firebase portal data-load errors', () => {
     })
     mocks.load.mockRejectedValue(new Error('FirebaseError: Missing or insufficient permissions.'))
     mocks.listProfiles.mockResolvedValue([])
+    mocks.saveStudentProfile.mockResolvedValue([])
     mocks.signOutCurrentUser.mockResolvedValue(undefined)
   })
 
@@ -56,8 +58,26 @@ describe('Firebase portal data-load errors', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Alunos' }))
     expect(screen.getByRole('heading', { name: 'Gerenciamento de alunos' })).toBeInTheDocument()
     expect(screen.getByText(/confira manualmente este UID no Console/i)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('UID Firebase Auth'), { target: { value: 'demo-student-new' } })
+    fireEvent.change(screen.getByLabelText('Nome de exibição'), { target: { value: 'Aluno de teste fictício' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }))
+    await waitFor(() => expect(mocks.saveStudentProfile).toHaveBeenCalledWith({
+      id: 'demo-student-new',
+      displayName: 'Aluno de teste fictício',
+      active: true,
+    }))
   })
 
+  it('renders the official sidebar logo without a duplicated adjacent brand label', async () => {
+    mocks.load.mockResolvedValue({ schemaVersion: 1, modules: [], activities: [], submissions: [], evaluations: [], events: [] })
+    render(<FirebasePortal />)
+
+    await screen.findByRole('heading', { name: 'Olá, Admin fictício.' })
+    const logo = screen.getByRole('img', { name: 'Energy SOC Academy' })
+    expect(logo).toHaveAttribute('src', expect.stringContaining('energy-soc-academy.webp.png'))
+    expect(document.querySelector('.brand-copy')).not.toBeInTheDocument()
+  })
   it('lets the signed-in user end the Firebase session from the data error screen', async () => {
     render(<FirebasePortal />)
 

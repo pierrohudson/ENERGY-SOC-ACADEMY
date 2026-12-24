@@ -22,6 +22,7 @@ import {
   type FirebaseSession,
 } from '../../data/firebase/authRepository'
 import type { AcademyState, Profile, UserRole } from '../../types/domain'
+import academyLogo from '../../assets/energy-soc-academy.webp.png'
 
 type FirebasePage = 'overview' | 'modules' | 'activities' | 'progress' | 'students'
 
@@ -212,9 +213,8 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
     <div className="app-shell firebase-shell">
       {mobileMenuOpen && <button aria-label="Fechar menu" className="sidebar-backdrop" onClick={() => setMobileMenuOpen(false)} />}
       <aside className={`sidebar ${mobileMenuOpen ? 'sidebar-open' : ''}`}>
-        <div className="brand">
-          <div className="brand-mark" aria-hidden="true"><ShieldCheck size={23} /></div>
-          <div className="brand-copy"><strong>Energy SOC</strong><span>ACADEMY</span></div>
+        <div className="brand brand-logo-wrap">
+          <img alt="Energy SOC Academy" className="brand-logo" src={academyLogo} />
           <button aria-label="Fechar menu" className="icon-button mobile-close" onClick={() => setMobileMenuOpen(false)}><X size={19} /></button>
         </div>
         <div className="workspace-switcher">

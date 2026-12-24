@@ -37,7 +37,8 @@ describe('Academy local learning flow', () => {
     expect(screen.getByRole('heading', { name: /olá, analista/i })).toBeInTheDocument()
     expect(screen.getByText('MODO DE DEMONSTRAÇÃO LOCAL')).toBeInTheDocument()
     expect(screen.getByText('Aluno demonstração')).toBeInTheDocument()
-
+    expect(screen.getByRole('img', { name: 'Energy SOC Academy' })).toBeInTheDocument()
+    expect(document.querySelector('.brand-copy')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Ativar tema escuro' }))
     expect(document.documentElement).toHaveClass('dark')
     expect(localStorage.getItem('energy-soc-theme')).toBe('dark')

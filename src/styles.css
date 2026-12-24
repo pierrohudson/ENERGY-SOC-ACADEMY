@@ -73,6 +73,25 @@ button:focus-visible { outline: 2px solid #19b9d5; outline-offset: 3px; }
 }
 
 .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px; min-height: 39px; }
+.brand-logo-wrap { position: relative; min-height: 64px; justify-content: center; padding: 0 4px; margin: 0 0 8px; border-radius: 9px; background: #fff; }
+.brand-logo { display: block; width: 100%; max-width: 210px; height: 54px; object-fit: contain; }
+.brand-logo-wrap .mobile-close { position: absolute; right: 13px; top: 35px; }
+@media (max-width: 760px) {
+  .brand-logo-wrap { justify-content: flex-start; padding-left: 8px; }
+  .brand-logo { width: calc(100% - 38px); max-width: 190px; height: 52px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brand-logo { transition: opacity .16s ease; }
+}
+.dark .brand-logo-wrap { background: #fff; }
+@media (prefers-color-scheme: dark) {
+  .dark .brand-logo-wrap { background: #fff; }
+}
+@media (forced-colors: active) {
+  .brand-logo-wrap { border: 1px solid CanvasText; }
+}
+
+.brand-mark { width: 34px; height: 34px; display: grid; place-items: center; color: #47d5e4; }
 .brand-mark { width: 34px; height: 34px; display: grid; place-items: center; color: #47d5e4; }
 .brand-zap { position: absolute; top: 11px; left: 12px; color: #a7f4f3; }
 .brand-copy { display: flex; flex-direction: column; line-height: 1.1; }

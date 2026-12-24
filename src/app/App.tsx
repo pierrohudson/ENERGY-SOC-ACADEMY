@@ -17,6 +17,7 @@ import DemoActivityWorkspace from '../features/lab/DemoActivityWorkspace'
 import FirebasePortal from '../features/auth/FirebasePortal'
 import { clearDemoData, loadAcademyState } from '../data/demo/localAcademy'
 import type { AcademyState, UserRole } from '../types/domain'
+import academyLogo from '../assets/energy-soc-academy.webp.png'
 
 type PageId = 'overview' | 'path' | 'activities' | 'progress'
 type LoadedState = { academy: AcademyState | null; error: string | null }
@@ -100,12 +101,8 @@ function DemoApp({ onEnterFirebase }: { onEnterFirebase: () => void }) {
         <button aria-label="Fechar menu" className="sidebar-backdrop" onClick={() => setMobileMenuOpen(false)} />
       )}
       <aside className={`sidebar ${mobileMenuOpen ? 'sidebar-open' : ''}`}>
-        <div className="brand">
-          <div className="brand-mark relative" aria-hidden="true">
-            <ShieldCheck size={23} strokeWidth={2.2} />
-            <Zap className="brand-zap" size={11} fill="currentColor" />
-          </div>
-          <div className="brand-copy"><strong>Energy SOC</strong><span>ACADEMY</span></div>
+        <div className="brand brand-logo-wrap">
+          <img alt="Energy SOC Academy" className="brand-logo" src={academyLogo} />
           <button aria-label="Fechar menu" className="icon-button mobile-close" onClick={() => setMobileMenuOpen(false)}><X size={19} /></button>
         </div>
         <div className="workspace-switcher">
