@@ -71,9 +71,10 @@ export async function signInWithEmailPassword(
   email: string,
   password: string,
 ): Promise<{ user: User; profile: FirebaseProfile }> {
-  const normalizedEmail = email.includes('@')
-    ? email.trim()
-    : `${email.trim().toLowerCase()}@energy-soc-academy.invalid`
+  const identity = email.trim()
+  const normalizedEmail = identity.includes('@')
+    ? identity
+    : `${identity.toLowerCase()}@energy-soc-academy.invalid`
   const { auth } = getFirebaseClient()
   await setPersistence(auth, browserLocalPersistence)
   const credential = await signInWithEmailAndPassword(auth, normalizedEmail, password)

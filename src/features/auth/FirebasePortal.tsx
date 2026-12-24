@@ -282,8 +282,8 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
               <h1>Entrar na Academy</h1>
               <p>Use a conta provisionada manualmente no Firebase Auth. O acesso depende de um perfil ativo autorizado no Firestore.</p>
               <form className="firebase-login-form" onSubmit={(event) => void submitLogin(event)}>
-                <label className="form-field">E-mail
-                  <input autoComplete="username" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />
+                <label className="form-field">Usuário ou e-mail
+                  <input autoComplete="username" onChange={(event) => setEmail(event.target.value)} required type="text" value={email} />
                 </label>
                 <label className="form-field">Senha
                   <input autoComplete="current-password" onChange={(event) => setPassword(event.target.value)} required type="password" value={password} />
