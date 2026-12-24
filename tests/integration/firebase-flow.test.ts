@@ -9,47 +9,58 @@ import {
 } from '@firebase/rules-unit-testing'
 import {
   createUserWithEmailAndPassword,
-  deleteUser,
   signOut,
   type User,
 } from 'firebase/auth'
-import { doc, getDoc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore'
+import {
+  collectionGroup,
+  doc,
+  getDoc,
+  getDocs,
+  serverTimestamp,
+  setDoc,
+  writeBatch,
+} from 'firebase/firestore'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { signInWithEmailPassword } from '../../src/data/firebase/authRepository'
 import { FirebaseAcademyRepository } from '../../src/data/firebase/firebaseAcademyRepository'
 import { getFirebaseClient } from '../../src/data/firebase/firebaseClient'
 
 const REAL_ADMIN_UID = 'TiWLittc21VFqIHYUp2Qjm7juwz2'
-const ADMIN_UID = 'demo-admin-emulator'
 const PROJECT_ID = 'demo-energy-soc-academy'
 
 describe('Firebase Auth + Firestore Emulator flow', () => {
   let environment: RulesTestEnvironment
-  let student: User | undefined
+  let admin: User | undefined
   let repository: FirebaseAcademyRepository
 
   beforeAll(async () => {
     if (!env.FIRESTORE_EMULATOR_HOST || !env.FIREBASE_AUTH_EMULATOR_HOST) {
       throw new Error('Os testes de integração exigem Auth e Firestore Emulator.')
     }
-    const sourceRules = await readFile(resolve(cwd(), 'firestore.rules'), 'utf8')
-    environment = await initializeTestEnvironment({
-      projectId: PROJECT_ID,
-      firestore: { rules: sourceRules.split(REAL_ADMIN_UID).join(ADMIN_UID) },
-    })
     const { auth } = getFirebaseClient()
+    const createdAdmin = (await createUserWithEmailAndPassword(
+      auth,
+      'demo-admin@example.test',
+      'demo-admin-password-only-for-emulator',
+    )).user
+    admin = createdAdmin
     const createdStudent = (await createUserWithEmailAndPassword(
       auth,
       'demo-student@example.test',
       'demo-password-only-for-emulator',
     )).user
-    student = createdStudent
+    const sourceRules = await readFile(resolve(cwd(), 'firestore.rules'), 'utf8')
+    environment = await initializeTestEnvironment({
+      projectId: PROJECT_ID,
+      firestore: { rules: sourceRules.split(REAL_ADMIN_UID).join(createdAdmin.uid) },
+    })
     repository = new FirebaseAcademyRepository(createdStudent.uid, 'student')
 
     await environment.withSecurityRulesDisabled(async (context) => {
       const db = context.firestore()
       await Promise.all([
-        setDoc(doc(db, 'profiles', ADMIN_UID), {
+        setDoc(doc(db, 'profiles', createdAdmin.uid), {
           displayName: 'Instrutor Emulator',
           role: 'admin',
           active: true,
@@ -106,8 +117,7 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
   })
 
   afterAll(async () => {
-    if (student) await deleteUser(student)
-    else await signOut(getFirebaseClient().auth)
+    await signOut(getFirebaseClient().auth)
     await environment?.cleanup()
   })
 
@@ -140,7 +150,7 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
     )
     expect(state.submissions.find((item) => item.id === draft?.id)?.status).toBe('submitted')
 
-    const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
+    const adminDb = environment.authenticatedContext(admin!.uid).firestore()
     const studentDb = environment.authenticatedContext(session.user.uid).firestore()
     const submissionRef = doc(adminDb, 'students', session.user.uid, 'submissions', draft!.id)
     const evaluationRef = doc(submissionRef, 'evaluation', 'final')
@@ -183,5 +193,39 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
     expect(state.submissions.find((item) => item.id === draft?.id)?.answers).toEqual({
       'demo-question-emulator': 'O evento registra que a conexão foi bloqueada.',
     })
+  })
+
+  it('loads a new admin account with only its profile and avoids the denied submissions collection-group query', async () => {
+    const administrator = admin
+    if (!administrator) throw new Error('A conta admin do Emulator não foi criada.')
+
+    await signOut(getFirebaseClient().auth)
+    await environment.clearFirestore()
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'profiles', administrator.uid), {
+        displayName: 'Admin fictício sem dados iniciais',
+        role: 'admin',
+        active: true,
+        createdAt: new Date('2025-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+      })
+    })
+
+    const session = await signInWithEmailPassword(
+      'demo-admin@example.test',
+      'demo-admin-password-only-for-emulator',
+    )
+    expect(session.user.uid).toBe(administrator.uid)
+    expect(session.profile.role).toBe('admin')
+
+    await expect(
+      getDocs(collectionGroup(getFirebaseClient().firestore, 'submissions')),
+    ).rejects.toMatchObject({ code: 'permission-denied' })
+
+    const state = await new FirebaseAcademyRepository(administrator.uid, 'admin').load()
+    expect(state.modules).toEqual([])
+    expect(state.activities).toEqual([])
+    expect(state.submissions).toEqual([])
+    expect(state.evaluations).toEqual([])
   })
 })

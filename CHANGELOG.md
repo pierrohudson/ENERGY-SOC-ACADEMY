@@ -1,5 +1,10 @@
 # Changelog
 
+## Correção de login admin e banco Firestore vazio
+
+- Substituída a consulta administrativa `collectionGroup('submissions')`, negada pelas Rules de caminho atuais, por consultas por perfil e UID sem alterar Rules.
+- Adicionado teste no Emulator com somente perfil admin, que verifica a negação exata `permission-denied` do collection group e o carregamento vazio pela abordagem corrigida; adicionado teste de logout na tela de erro.
+
 ## 0.5.0 — Fase 5 Pages preparada
 
 - Produção inicia no portal Firebase e mantém a demonstração local como entrada do modo de desenvolvimento; validação de bundle impede inclusão de fixtures/gabaritos demo, UID administrativo e credenciais de teste.

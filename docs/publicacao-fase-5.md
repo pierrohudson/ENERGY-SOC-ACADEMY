@@ -73,3 +73,9 @@ Use somente contas e dados inventados, sem logs de clientes. Crie manualmente no
 5. Repita acessos com sessão encerrada e conta inativa para confirmar negação de acesso. Remova os dados/contas temporários somente conforme o procedimento aprovado pelo responsável; as Rules bloqueiam exclusões via cliente.
 
 Qualquer falha de autorização, gabarito visível, erro de asset ou comportamento Firebase inconsistente bloqueia a divulgação e deve ser resolvida antes de publicar para usuários. A validação de build em GitHub Actions não acessa Firebase remoto e não substitui esse roteiro.
+
+## Diagnóstico: `Missing or insufficient permissions` ao entrar como admin
+
+O fluxo do cliente lê `profiles/{uid}` após a autenticação. Com um perfil admin válido, o carregamento inicial lê coleções `modules` e `activities` e então tentava consultar `collectionGroup('submissions')`. As Rules existentes autorizam leitura admin em `students/{studentId}/submissions/{submissionId}`, mas não contêm um match recursivo para consulta por collection group; por isso a consulta pode retornar `permission-denied`, mesmo quando a conta e seu perfil admin estão corretos e ainda não há submissões.
+
+A correção no cliente mantém as Rules inalteradas: o admin lista perfis com `role == student` e consulta a subcoleção de submissões de cada UID (`students/{uid}/submissions`), usando o caminho já coberto pelas Rules. O teste de integração reproduz no Emulator a negação da consulta collection-group com somente o perfil admin, e verifica que o carregamento corrigido retorna estado vazio. A tela de erro de carregamento oferece encerrar sessão e voltar ao login.

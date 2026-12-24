@@ -122,7 +122,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
     setBusy(true)
     setError(null)
     try {
-      if (session) await signOutCurrentUser()
+      await signOutCurrentUser()
       if (returnToDemo && onLeave) onLeave()
     } catch (logoutError) {
       setError(logoutError instanceof Error ? logoutError.message : 'Não foi possível encerrar a sessão.')
@@ -234,6 +234,11 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
                 </label>
                 <button className="button button-primary" disabled={busy} type="submit">{busy ? 'Validando…' : 'Entrar'}</button>
               </form>
+              {error && (
+                <button className="button button-outline" disabled={busy} onClick={() => void logout()} type="button">
+                  <LogOut size={15} /> Encerrar sessão Firebase
+                </button>
+              )}
               <div className="placeholder-note"><ShieldCheck size={17} /> Falhas de configuração ou autorização não ativam a demonstração automaticamente.</div>
             </section>
           </div>
@@ -246,6 +251,9 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
             <div className="eyebrow">FIRESTORE</div><h1>Não foi possível carregar os dados</h1>
             <p>A demonstração local não foi ativada como alternativa. Verifique a conexão e as permissões da conta.</p>
             <button className="button button-outline" onClick={() => setLoadAttempt((value) => value + 1)}>Tentar novamente</button>
+            <button className="button button-outline" disabled={busy} onClick={() => void logout()} type="button">
+              <LogOut size={15} /> Encerrar sessão e voltar ao login
+            </button>
           </div>
         ) : page === 'activities' ? (
           <ActivityWorkspace

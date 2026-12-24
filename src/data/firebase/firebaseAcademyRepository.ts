@@ -1,6 +1,5 @@
 import {
   collection,
-  collectionGroup,
   doc,
   getDoc,
   getDocs,
@@ -310,9 +309,14 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
       : activities.filter((activity) => visibleModuleIds.has(activity.moduleId))
 
     const submissionSnapshots = this.role === 'admin'
-      ? await getDocs(collectionGroup(firestore, 'submissions'))
-      : await getDocs(collection(firestore, 'students', this.uid, 'submissions'))
-    const submissions = await Promise.all(submissionSnapshots.docs.map(async (item) => {
+      ? await Promise.all(
+        (await getDocs(query(collection(firestore, 'profiles'), where('role', '==', 'student')))).docs.map(
+          (profile) => getDocs(collection(firestore, 'students', profile.id, 'submissions')),
+        ),
+      )
+      : [await getDocs(collection(firestore, 'students', this.uid, 'submissions'))]
+    const submissionDocuments = submissionSnapshots.flatMap((snapshot) => snapshot.docs)
+    const submissions = await Promise.all(submissionDocuments.map(async (item) => {
       const raw = record(item.data(), `submissions/${item.id}`)
       const activityId = stringField(raw, 'activityId', `submissions/${item.id}`)
       const versionId = stringField(raw, 'versionId', `submissions/${item.id}`)
