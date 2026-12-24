@@ -6,6 +6,7 @@ import FirebasePortal from './FirebasePortal'
 const mocks = vi.hoisted(() => ({
   observeAuthorizedSession: vi.fn(),
   signInWithEmailPassword: vi.fn(),
+  createStudentAccount: vi.fn(),
   signOutCurrentUser: vi.fn(),
   load: vi.fn(),
   listProfiles: vi.fn(),
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../data/firebase/authRepository', () => ({
   observeAuthorizedSession: mocks.observeAuthorizedSession,
+  createStudentAccount: mocks.createStudentAccount,
   signInWithEmailPassword: mocks.signInWithEmailPassword,
   signOutCurrentUser: mocks.signOutCurrentUser,
 }))
@@ -46,10 +48,11 @@ describe('Firebase portal data-load errors', () => {
     mocks.load.mockRejectedValue(new Error('FirebaseError: Missing or insufficient permissions.'))
     mocks.listProfiles.mockResolvedValue([])
     mocks.saveStudentProfile.mockResolvedValue([])
+    mocks.createStudentAccount.mockResolvedValue({ uid: 'demo-student-new', email: 'aluno.novo@energy-soc-academy.invalid' })
     mocks.signOutCurrentUser.mockResolvedValue(undefined)
   })
 
-  it('shows admin-only student profile management with a manual Auth UID check warning', async () => {
+  it('creates Auth account and profile from username while retaining the administrator session', async () => {
     mocks.load.mockResolvedValue({ schemaVersion: 1, modules: [], activities: [], submissions: [], evaluations: [], events: [] })
     mocks.listProfiles.mockResolvedValue([])
     render(<FirebasePortal />)
@@ -57,16 +60,15 @@ describe('Firebase portal data-load errors', () => {
     await screen.findByRole('heading', { name: 'Olá, Admin fictício.' })
     fireEvent.click(screen.getByRole('button', { name: 'Alunos' }))
     expect(screen.getByRole('heading', { name: 'Gerenciamento de alunos' })).toBeInTheDocument()
-    expect(screen.getByText(/confira manualmente este UID no Console/i)).toBeInTheDocument()
-
-    fireEvent.change(screen.getByLabelText('UID Firebase Auth'), { target: { value: 'demo-student-new' } })
+    expect(screen.getByLabelText('Usuário')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Usuário'), { target: { value: 'aluno.novo' } })
+    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'SenhaFicticia123' } })
     fireEvent.change(screen.getByLabelText('Nome de exibição'), { target: { value: 'Aluno de teste fictício' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }))
-    await waitFor(() => expect(mocks.saveStudentProfile).toHaveBeenCalledWith({
-      id: 'demo-student-new',
-      displayName: 'Aluno de teste fictício',
-      active: true,
-    }))
+    fireEvent.click(screen.getByRole('button', { name: 'Criar aluno' }))
+    await waitFor(() => expect(mocks.createStudentAccount).toHaveBeenCalledWith('aluno.novo', 'SenhaFicticia123', 'Aluno de teste fictício'))
+    expect(mocks.signOutCurrentUser).not.toHaveBeenCalled()
+    expect(await screen.findByRole('button', { name: 'Criar aluno' })).toBeInTheDocument()
+    expect(mocks.listProfiles).toHaveBeenCalled()
   })
 
   it('renders the official sidebar logo without a duplicated adjacent brand label', async () => {

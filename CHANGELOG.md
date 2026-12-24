@@ -1,5 +1,17 @@
 # Changelog
 
+## Cadastro automatizado de alunos
+
+- Admin cadastra nome, usuário e senha; Auth secundário cria `username@energy-soc-academy.invalid`, e o Auth principal grava o perfil sem encerrar a sessão admin.
+- Login Firebase aceita usuário ou e-mail. Duplicidades são informadas e falha parcial Auth/Firestore exibe UID e orientação de reconciliação manual.
+- Nenhum serviço pago, Rules, projeto remoto ou produção foi alterado.
+
+## Validação local
+
+- Typecheck, 23 testes unitários e build concluídos nesta branch; build mantém aviso existente de chunk >500 kB.
+
+## Changelog
+
 ## Arquivamento administrativo de módulos e atividades
 
 - Adicionado arquivamento/restauração reversível para módulos e atividades no painel admin; conteúdo arquivado sai da disponibilidade para novos alunos, mantendo snapshots e histórico autorizado.

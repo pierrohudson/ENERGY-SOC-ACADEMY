@@ -61,13 +61,22 @@ export async function getActiveProfile(user: User, auth: Auth): Promise<Firebase
   return profile
 }
 
+import { createStudentAccount as createStudentAccountInFirebase } from './firebaseClient'
+
+export async function createStudentAccount(username: string, password: string, displayName: string): Promise<{ uid: string; email: string }> {
+  return createStudentAccountInFirebase(username, password, displayName)
+}
+
 export async function signInWithEmailPassword(
   email: string,
   password: string,
 ): Promise<{ user: User; profile: FirebaseProfile }> {
+  const normalizedEmail = email.includes('@')
+    ? email.trim()
+    : `${email.trim().toLowerCase()}@energy-soc-academy.invalid`
   const { auth } = getFirebaseClient()
   await setPersistence(auth, browserLocalPersistence)
-  const credential = await signInWithEmailAndPassword(auth, email, password)
+  const credential = await signInWithEmailAndPassword(auth, normalizedEmail, password)
   const profile = await getActiveProfile(credential.user, auth)
   return { user: credential.user, profile }
 }

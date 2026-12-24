@@ -22,7 +22,7 @@ Eventos locais registram criação/edição de atividades, rascunhos, envio, ava
 
 ## Fase 4: integração Firebase
 
-- `src/features/auth/FirebasePortal.tsx`: tela explicitamente selecionada de login, sessão, perfil ativo, navegação, gestão administrativa de perfis de aluno, desempenho individual/consolidado e dados Firebase. Não oferece cadastro público nem alterna persona; cadastro de perfil não cria conta Firebase Auth.
+- `src/features/auth/FirebasePortal.tsx`: tela explicitamente selecionada de login, sessão, perfil ativo, navegação, cadastro administrativo de alunos, desempenho individual/consolidado e dados Firebase. Cadastro cria conta por Auth secundário sem alterar a sessão principal; login aceita usuário ou e-mail.
 - `src/data/firebase/firebaseClient.ts`: inicialização preguiçosa; conexão com Emulator é opt-in, exige project ID `demo-*` e endpoints loopback.
 - `src/data/firebase/authRepository.ts`: e-mail/senha, persistência `browserLocalPersistence`, observação de sessão restaurada, leitura do perfil ativo e logout.
 - `src/data/firebase/firebaseAcademyRepository.ts`: carga e gravação do domínio no Firestore, com conversão/validação de documentos, novas versões, rascunhos, envio, avaliação por questão e revisão.
@@ -33,7 +33,7 @@ Eventos locais registram criação/edição de atividades, rascunhos, envio, ava
 
 ### Modelo Firestore
 
-- `profiles/{uid}`: `displayName`, `role` (`admin` ou `student`), `active`, `createdAt` e `updatedAt`. O documento administrativo é criado manualmente no Console; o administrador pode criar e desativar perfis de aluno, mas não promover perfis pela aplicação.
+- `profiles/{uid}`: `displayName`, `role` (`admin` ou `student`), `active`, `createdAt` e `updatedAt`. O documento administrativo é criado manualmente no Console; o administrador cria conta Auth de aluno via app secundário e grava o perfil student usando a sessão principal; não promove perfis pela aplicação.
 - `modules/{moduleId}`: metadados e visibilidade do módulo; `archived`/`archivedPublished` guardam arquivamento reversível e estado de publicação anterior.
 - `activities/{activityId}`: metadados, ponteiro para `currentVersion` e arquivamento reversível via `archived`/`archivedPublished`. O arquivamento não remove versões/submissões; acesso a versões históricas continua condicionado ao marcador próprio.
 - `activities/{activityId}/versions/{versionId}`: snapshot imutável, com logs e arrays paralelos `questionIds`, `questionPrompts` e `questionPoints`. Um rascunho de versão é legível só pelo admin.
