@@ -30,6 +30,25 @@ describe('local demonstration repository', () => {
     loadAcademyState()
   })
 
+  it('accepts a theoretical activity without logs and multiple question types', () => {
+    const initial = loadAcademyState()
+    const state = saveActivity({
+      moduleId: initial.modules[0]!.id,
+      title: 'Teoria fictícia sem evidência',
+      description: '',
+      context: 'Discussão conceitual fictícia.',
+      published: true,
+      logs: [],
+      questions: [
+        { id: 'q-theory-1', prompt: 'Questão conceitual?', points: 5, criteria: ['Explica o conceito.'] },
+        { id: 'q-theory-2', prompt: 'Questão prática?', points: 5, criteria: ['Relaciona evidências.'] },
+      ],
+    }, INSTRUCTOR)
+    const activity = state.activities.find((item) => item.title === 'Teoria fictícia sem evidência')
+    expect(activity?.logs).toEqual([])
+    expect(activity?.questions).toHaveLength(2)
+  })
+
   it('keeps exact original logs and activity version snapshots across edits and reloads', () => {
     const state = loadAcademyState()
     const original = state.activities[0]

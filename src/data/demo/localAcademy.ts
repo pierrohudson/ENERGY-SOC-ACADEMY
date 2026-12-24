@@ -104,8 +104,8 @@ function validateActivity(input: ActivityInput, state: AcademyState): void {
     throw new Error('Selecione um módulo válido para a atividade.')
   }
   if (!input.title.trim()) throw new Error('Informe o título da atividade.')
-  if (input.logs.length === 0 || input.logs.some((log) => !log.rawContent.trim())) {
-    throw new Error('Adicione ao menos um log com conteúdo.')
+  if (input.logs.some((log) => !log.rawContent.trim())) {
+    throw new Error('Cada log anexado precisa ter conteúdo. Remova logs vazios ou preencha-os.')
   }
   if (input.questions.length === 0 || input.questions.some((question) => !question.prompt.trim())) {
     throw new Error('Adicione ao menos uma pergunta discursiva.')

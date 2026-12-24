@@ -48,7 +48,7 @@ function activityInput(activity?: Activity, defaultModuleId = 'module-logs'): Ac
         description: '',
         context: '',
         published: false,
-        logs: [{ id: newId('log'), title: 'novo-log.txt', format: 'text', rawContent: '' }],
+        logs: [],
         questions: [{ id: newId('question'), prompt: '', points: 10, criteria: [] }],
       }
 }
@@ -293,7 +293,7 @@ export default function ActivityWorkspace({
 
             <section className="editor-section">
               <div className="editor-section-heading">
-                <div><FileText size={17} /><div><strong>Logs de investigação</strong><span>Conteúdo salvo exatamente como inserido ou importado.</span></div></div>
+                <div><FileText size={17} /><div><strong>Logs de investigação <span className="optional-label">(opcional)</span></strong><span>Adicione logs para atividades práticas; atividades teóricas podem ficar sem logs.</span></div></div>
                 <button
                   className="button button-outline button-small"
                   onClick={() => setEditingActivity({
@@ -303,6 +303,7 @@ export default function ActivityWorkspace({
                   type="button"
                 ><Plus size={14} /> Adicionar log</button>
               </div>
+              {editingActivity.logs.length === 0 && <p className="empty-state">Nenhum log anexado. Esta atividade pode ser teórica.</p>}
               {editingActivity.logs.map((log) => (
                 <LogEditor
                   key={log.id}
@@ -484,12 +485,12 @@ export default function ActivityWorkspace({
             <p className="empty-state">Nenhuma tentativa aguardando correção.</p>
           ) : submittedSubmissions.map((submission) => (
             <div className="correction-row" key={submission.id}>
-              <div><strong>{submission.snapshot.title}</strong><span>Aluno fictício · Tentativa {submission.attempt} · {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString('pt-BR') : ''}</span></div>
+              <div><strong>{submission.snapshot.title}</strong><span>{persistenceMode === 'firebase' ? `UID ${submission.studentId}` : 'Aluno demonstração'} · Tentativa {submission.attempt} · {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString('pt-BR') : ''}</span></div>
               <button className="button button-primary button-small" onClick={() => openSubmission(submission)}>Corrigir <ArrowRight size={14} /></button>
             </div>
           ))}
         </section>
-        <div className="lab-safety-note"><ShieldCheck size={16} /> Conteúdo e tentativas são fictícios e ficam armazenados localmente neste navegador.</div>
+        <div className="lab-safety-note"><ShieldCheck size={16} /> {persistenceMode === 'firebase' ? 'Conteúdo e tentativas são carregados do Firestore autorizado.' : 'Conteúdo e tentativas de demonstração ficam armazenados localmente neste navegador.'}</div>
       </div>
     )
   }
@@ -514,10 +515,12 @@ export default function ActivityWorkspace({
               <p>{activeStudentSubmission?.snapshot.context ?? studentActivity.context}</p>
               <div className="snapshot-meta">Versão do conteúdo: v{activeStudentSubmission?.snapshot.version ?? studentActivity.version}</div>
             </section>
-            <section className="panel student-log-panel">
-              <div className="panel-heading"><div><div className="eyebrow">EVIDÊNCIAS</div><h2>Logs da atividade</h2></div></div>
-              <LogViewer darkMode={darkMode} logs={activeStudentSubmission?.snapshot.logs ?? studentActivity.logs} />
-            </section>
+            {(activeStudentSubmission?.snapshot.logs ?? studentActivity.logs).length > 0 && (
+              <section className="panel student-log-panel">
+                <div className="panel-heading"><div><div className="eyebrow">EVIDÊNCIAS</div><h2>Logs da atividade</h2></div></div>
+                <LogViewer darkMode={darkMode} logs={activeStudentSubmission?.snapshot.logs ?? studentActivity.logs} />
+              </section>
+            )}
             {activeStudentSubmission && (
               <section className="panel student-answers-panel">
                 <div className="panel-heading"><div><div className="eyebrow">ANÁLISE</div><h2>{isEditable ? 'Suas respostas' : `Tentativa ${activeStudentSubmission.attempt}`}</h2></div>
@@ -542,7 +545,7 @@ export default function ActivityWorkspace({
                         ) : (
                           <div className="locked-answer" id={`answer-${question.id}`}>{activeStudentSubmission.answers[question.id] || 'Sem resposta.'}</div>
                         )}
-                        {earned?.feedback && <div className="individual-feedback"><strong>Feedback:</strong> {earned.feedback}</div>}
+                        {studentEvaluation && <div className="individual-feedback"><strong>Nota:</strong> {earned?.awardedPoints ?? 0} / {question.points} pontos{earned?.feedback ? <> · <strong>Feedback:</strong> {earned.feedback}</> : null}</div>}
                       </div>
                     )
                   })}
@@ -601,11 +604,12 @@ export default function ActivityWorkspace({
               ) : studentSubmissions.filter((item) => item.activityId === studentActivityId).map((submission) => {
                 const evaluation = state.evaluations.find((item) => item.submissionId === submission.id)
                 return (
-                  <button className={`attempt-row ${activeStudentSubmission?.id === submission.id ? 'attempt-row-active' : ''}`} key={submission.id} onClick={() => setStudentSubmissionId(submission.id)}>
+                  <button aria-label={`Abrir tentativa ${submission.attempt}${evaluation ? `, nota ${evaluation.score.toFixed(1)} de 10` : `, ${statusLabel(submission.status)}`}`} className={`attempt-row ${activeStudentSubmission?.id === submission.id ? 'attempt-row-active' : ''}`} key={submission.id} onClick={() => setStudentSubmissionId(submission.id)}>
                     <span><strong>Tentativa {submission.attempt}</strong><small>Versão v{submission.snapshot.version} · {new Date(submission.createdAt).toLocaleDateString('pt-BR')}</small></span>
                     <span className="attempt-grade">{evaluation ? `${evaluation.score.toFixed(1)}/10` : statusLabel(submission.status)}</span>
                   </button>
                 )
+
               })}
               {pendingRevision?.activityId === studentActivityId && (
                 <button className="button button-outline button-full revision-button" onClick={() => {

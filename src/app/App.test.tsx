@@ -49,6 +49,7 @@ describe('Academy local learning flow', () => {
     openLab()
     fireEvent.click(screen.getByRole('button', { name: 'Nova atividade' }))
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Atividade de teste fictícia' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar log' }))
     const fictionalLog = '{"event":"blocked","source":"192.0.2.10"}'
     fireEvent.change(screen.getByLabelText('Importar arquivo para novo-log.txt'), {
       target: { files: [new File([fictionalLog], 'evento-ficticio.json', { type: 'application/json' })] },
@@ -68,6 +69,26 @@ describe('Academy local learning flow', () => {
     expect(savedActivity?.logs[0].rawContent).toBe(fictionalLog)
   })
 
+  it('publishes a theoretical activity with no logs and hides the Monaco viewer', () => {
+    render(<App />)
+    fireEvent.change(screen.getByLabelText('Perfil de demonstração'), { target: { value: 'instructor' } })
+    openLab()
+    fireEvent.click(screen.getByRole('button', { name: 'Nova atividade' }))
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Análise teórica fictícia' } })
+    fireEvent.change(screen.getByLabelText('Enunciado discursivo'), { target: { value: 'Explique a diferença entre alerta e incidente.' } })
+    fireEvent.change(screen.getByLabelText(/Critérios de avaliação/), { target: { value: 'Distingue evidência de conclusão.' } })
+    fireEvent.change(screen.getByLabelText('Disponibilidade'), { target: { value: 'published' } })
+    fireEvent.click(screen.getByRole('button', { name: /salvar atividade/i }))
+
+    expect(screen.getByText('Análise teórica fictícia')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Perfil de demonstração'), { target: { value: 'student' } })
+    openLab()
+    fireEvent.click(screen.getByRole('button', { name: /Análise teórica fictícia/ }))
+    expect(screen.queryByRole('region', { name: 'Visualizador de logs' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar atividade' }))
+    expect(screen.getByText('Explique a diferença entre alerta e incidente.')).toBeInTheDocument()
+  })
+
   it('preserves draft, submitted answer, feedback, and grade after reloading the application', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const firstRender = render(<App />)
@@ -75,6 +96,7 @@ describe('Academy local learning flow', () => {
     openLab()
     fireEvent.click(screen.getByRole('button', { name: 'Nova atividade' }))
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Fluxo de aprendizagem fictício' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar log' }))
     fireEvent.change(screen.getByLabelText('Conteúdo original de novo-log.txt'), { target: { value: 'alert=blocked\nip=192.0.2.22' } })
     fireEvent.change(screen.getByLabelText('Enunciado discursivo'), { target: { value: 'Interprete o evento com evidências.' } })
     fireEvent.change(screen.getByLabelText('Critérios de avaliação um critério por linha'), {
@@ -125,6 +147,7 @@ describe('Academy local learning flow', () => {
     openLab()
     fireEvent.click(screen.getByRole('button', { name: 'Nova atividade' }))
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Revisão fictícia' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar log' }))
     fireEvent.change(screen.getByLabelText('Conteúdo original de novo-log.txt'), { target: { value: 'event=blocked' } })
     fireEvent.change(screen.getByLabelText('Enunciado discursivo'), { target: { value: 'Explique a evidência.' } })
     fireEvent.change(screen.getByLabelText(/Critérios de avaliação/), { target: { value: 'Cita o resultado do evento.' } })
