@@ -321,9 +321,9 @@ suite('Firestore Security Rules', () => {
     const moduleRef = doc(adminDb, 'modules', 'demo-module-a')
     const activityRef = doc(adminDb, 'activities', 'demo-activity-a')
 
-    await assertSucceeds(updateDoc(moduleRef, { archived: true, updatedAt: serverTimestamp() }))
-    await assertSucceeds(updateDoc(activityRef, { archived: true, published: false, updatedAt: serverTimestamp() }))
-    await assertSucceeds(updateDoc(activityRef, { archived: false, published: true, updatedAt: serverTimestamp() }))
+    await assertSucceeds(updateDoc(moduleRef, { archived: true, published: false, archivedPublished: true, updatedAt: serverTimestamp() }))
+    await assertSucceeds(updateDoc(activityRef, { archived: true, published: false, archivedPublished: true, updatedAt: serverTimestamp() }))
+    await assertSucceeds(updateDoc(activityRef, { archived: false, published: true, archivedPublished: false, updatedAt: serverTimestamp() }))
     await assertFails(updateDoc(doc(studentDb, 'modules', 'demo-module-a'), { archived: true, updatedAt: serverTimestamp() }))
     await assertFails(updateDoc(doc(studentDb, 'activities', 'demo-activity-a'), { archived: true, published: false, updatedAt: serverTimestamp() }))
     await assertFails(deleteDoc(moduleRef))
