@@ -62,6 +62,8 @@ describe('moduleResources', () => {
       'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/preview',
     )
   })
+
+  it('classifies direct videos and previewable files', () => {
     expect(isDirectVideoUrl('https://cdn.example.test/aula.mp4?token=1')).toBe(true)
     expect(isDirectVideoUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(false)
     expect(isPreviewableFile('https://example.test/manual.pdf')).toBe(true)
