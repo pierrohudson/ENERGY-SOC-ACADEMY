@@ -25,10 +25,11 @@ export function getStudentAuth(): Auth {
   return auth
 }
 
-export async function uploadModuleResourceFile(moduleId: string, file: File): Promise<string> {
+export async function uploadModuleResourceFile(moduleId: string, file: File | Blob): Promise<string> {
   const { storage } = getFirebaseClient()
   const folder = moduleId.trim() ? moduleId : 'rascunho'
-  const path = `modules/${folder}/resources/${crypto.randomUUID()}-${sanitizeStorageFileName(file.name)}`
+  const fileName = file instanceof File ? file.name : 'arquivo'
+  const path = `modules/${folder}/resources/${crypto.randomUUID()}-${sanitizeStorageFileName(fileName)}`
   const fileRef = ref(storage, path)
   await uploadBytes(fileRef, file, { contentType: file.type || undefined })
   return getDownloadURL(fileRef)
