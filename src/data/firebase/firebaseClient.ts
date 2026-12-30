@@ -31,7 +31,8 @@ export async function uploadModuleResourceFile(moduleId: string, file: File | Bl
   const fileName = file instanceof File ? file.name : 'arquivo'
   const path = `modules/${folder}/resources/${crypto.randomUUID()}-${sanitizeStorageFileName(fileName)}`
   const fileRef = ref(storage, path)
-  await uploadBytes(fileRef, file, { contentType: file.type || undefined })
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  await uploadBytes(fileRef, bytes, { contentType: file.type || undefined })
   return getDownloadURL(fileRef)
 }
 
