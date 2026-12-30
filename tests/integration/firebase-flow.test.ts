@@ -521,6 +521,7 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
         }),
         setDoc(doc(db, 'students', firstStudent.uid, 'submissions', legacySubmissionId), {
           activityId: 'activity-legacy-emulator',
+          versionId: 'v1',
           studentId: firstStudent.uid,
           attemptNumber: 1,
           parentSubmissionId: null,
@@ -534,6 +535,7 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
         }),
         setDoc(doc(db, 'students', secondStudent.uid, 'submissions', legacySubmissionId), {
           activityId: 'activity-legacy-emulator',
+          versionId: 'v1',
           studentId: secondStudent.uid,
           attemptNumber: 1,
           parentSubmissionId: null,
