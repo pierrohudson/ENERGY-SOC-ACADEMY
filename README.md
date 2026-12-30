@@ -39,6 +39,7 @@ npm run build
 
 - Login Firebase Auth e-mail/senha, restauração da sessão persistente, logout e perfil/role ativo vêm do Auth/Firestore; não há signup. Erros de configuração, rede ou permissão são mostrados sem fallback.
 - O modo Firebase carrega módulos, versões publicadas, logs, perguntas, tentativas próprias/aluno ou fila do admin e avaliações. Admin pode criar módulos/atividades, arquivar e aplicar soft delete via `deletedAt`; conteúdo excluído some das listagens e não aceita novas submissões, mas snapshots e histórico existentes são preservados.
+- Módulos podem ter até 20 recursos (vídeos, arquivos e links). O admin adiciona recursos pelo formulário do módulo; vídeos do YouTube/Vimeo e arquivos de vídeo, PDF ou imagem abrem dentro da plataforma, e os demais links abrem em nova aba. O tipo é detectado pela URL e validado no repositório e nas Security Rules.
 - O navegador do aluno recebe pontos máximos públicos, nunca critérios ou gabaritos. Critérios ficam em `answerKeys`; notas e comentários por questão ficam em documentos separados, limitados pelos pontos privados nas Rules.
 - O aluno vê apenas módulos/versões atuais publicados; uma versão histórica fica acessível somente ao aluno que tem submissão própria vinculada a ela. As Rules validam esse vínculo por um marcador imutável de acesso por versão.
 - Avaliação e solicitação de revisão são imutáveis. Revisão cria tentativa vinculada a submissão avaliada com revisão solicitada e preserva respostas e avaliações antigas.

@@ -232,6 +232,52 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
     expect(state.evaluations).toEqual([])
   })
 
+  it('saves module resources and loads them for admin and student', async () => {
+    const administrator = admin
+    if (!administrator) throw new Error('A conta admin do Emulator não foi criada.')
+    await signOut(getFirebaseClient().auth)
+    await environment.clearFirestore()
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'profiles', administrator.uid), {
+        displayName: 'Admin de teste',
+        role: 'admin',
+        active: true,
+        createdAt: new Date('2025-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+      })
+    })
+    await signInWithEmailPassword('demo-admin@example.test', 'demo-admin-password-only-for-emulator')
+    const adminRepository = new FirebaseAcademyRepository(administrator.uid, 'admin')
+    const saved = await adminRepository.saveModule({
+      id: 'module-resources-emulator',
+      title: 'Módulo com recursos fictícios',
+      description: 'Vídeo, arquivo e link de teste.',
+      position: 0,
+      published: true,
+      resources: [
+        { id: 'video-1', title: 'Aula fictícia', kind: 'video', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+        { id: 'file-1', title: 'Manual fictício', kind: 'file', url: 'https://example.test/manual.pdf', description: 'Leitura de teste.' },
+        { id: 'link-1', title: 'Artigo fictício', kind: 'link', url: 'https://example.test/artigo' },
+      ],
+    })
+    expect(saved.modules).toHaveLength(1)
+    expect(saved.modules[0].resources).toEqual([
+      { id: 'video-1', title: 'Aula fictícia', kind: 'video', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+      { id: 'file-1', title: 'Manual fictício', kind: 'file', url: 'https://example.test/manual.pdf', description: 'Leitura de teste.' },
+      { id: 'link-1', title: 'Artigo fictício', kind: 'link', url: 'https://example.test/artigo' },
+    ])
+    const reloaded = await new FirebaseAcademyRepository(administrator.uid, 'admin').load()
+    expect(reloaded.modules[0].resources).toHaveLength(3)
+    await expect(adminRepository.saveModule({
+      id: 'module-resources-bad',
+      title: 'Módulo inválido',
+      description: '',
+      position: 1,
+      published: true,
+      resources: [{ id: 'r1', title: 'Recurso', kind: 'link', url: 'ftp://example.test/arquivo' }],
+    })).rejects.toThrow()
+  })
+
   it('creates and edits existing student profiles and saves theoretical activities without logs', async () => {
     const administrator = admin
     if (!administrator || !managedStudentUid) throw new Error('As contas do Emulator não foram criadas.')

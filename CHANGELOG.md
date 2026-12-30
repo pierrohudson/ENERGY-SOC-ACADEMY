@@ -1,5 +1,12 @@
 # Changelog
 
+## Recursos de módulo (arquivos, vídeos e links)
+
+- Admin pode adicionar até 20 recursos a um módulo: vídeos (YouTube/Vimeo ou arquivo direto), arquivos (PDF, imagem, documentos) e links externos, com título e descrição opcional.
+- Vídeos do YouTube/Vimeo abrem embutidos na plataforma; vídeos diretos usam player HTML5; PDFs e imagens são pré-visualizados inline; demais recursos abrem em nova aba.
+- Tipo do recurso é detectado automaticamente pela URL (vídeo, arquivo ou link) e pode ser ajustado manualmente; `resources` é validado no repositório e nas Security Rules sem afrouxar autorização.
+- Nenhuma Rules foi publicada e nenhum deploy foi feito.
+
 ## Soft delete administrativo de conteúdo
 
 - Botões vermelhos com confirmação permitem ao admin ocultar módulos e atividades, inclusive arquivados; `deletedAt` preserva snapshots, tentativas, notas e respostas.

@@ -3,14 +3,20 @@ import {
   Activity,
   ArrowRight,
   BookOpen,
+  ExternalLink,
+  FileText,
   GraduationCap,
   LayoutDashboard,
-  UserRound,
+  Link2,
   LogOut,
   Menu,
   Moon,
+  Play,
+  Plus,
   ShieldCheck,
   Sun,
+  Trash2,
+  UserRound,
   X,
 } from 'lucide-react'
 import ActivityWorkspace from '../lab/ActivityWorkspace'
@@ -22,7 +28,14 @@ import {
   signOutCurrentUser,
   type FirebaseSession,
 } from '../../data/firebase/authRepository'
-import type { AcademyState, Profile, UserRole } from '../../types/domain'
+import type { AcademyState, ModuleResource, Profile, UserRole } from '../../types/domain'
+import {
+  detectResourceKind,
+  isDirectVideoUrl,
+  isPreviewableFile,
+  resourceEmbedUrl,
+  validateModuleResources,
+} from '../../lib/moduleResources'
 import academyLogo from '../../assets/energy-soc-academy.webp.png'
 
 type FirebasePage = 'overview' | 'modules' | 'activities' | 'progress' | 'students'
@@ -52,6 +65,11 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
   const [moduleDescription, setModuleDescription] = useState('')
   const [modulePosition, setModulePosition] = useState('0')
   const [modulePublished, setModulePublished] = useState(true)
+  const [moduleResources, setModuleResources] = useState<ModuleResource[]>([])
+  const [resourceTitle, setResourceTitle] = useState('')
+  const [resourceUrl, setResourceUrl] = useState('')
+  const [resourceKind, setResourceKind] = useState<'auto' | ModuleResource['kind']>('auto')
+  const [resourceDescription, setResourceDescription] = useState('')
   const [showArchivedModules, setShowArchivedModules] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [profiles, setProfiles] = useState<Profile[]>([])
@@ -188,6 +206,38 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
     }
   }
 
+  function resetModuleForm() {
+    setModuleId('')
+    setModuleTitle('')
+    setModuleDescription('')
+    setModuleResources([])
+    setResourceTitle('')
+    setResourceUrl('')
+    setResourceKind('auto')
+    setResourceDescription('')
+  }
+
+  function addModuleResource() {
+    const kind = resourceKind === 'auto' ? detectResourceKind(resourceUrl) : resourceKind
+    const draft: ModuleResource = {
+      id: `resource-${crypto.randomUUID()}`,
+      title: resourceTitle,
+      kind,
+      url: resourceUrl,
+      ...(resourceDescription.trim() ? { description: resourceDescription } : {}),
+    }
+    try {
+      setModuleResources(validateModuleResources([...moduleResources, draft]))
+      setResourceTitle('')
+      setResourceUrl('')
+      setResourceKind('auto')
+      setResourceDescription('')
+      setError(null)
+    } catch (resourceError) {
+      setError(resourceError instanceof Error ? resourceError.message : 'Recurso inválido.')
+    }
+  }
+
   async function saveModule(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!repository) return
@@ -200,11 +250,17 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
         description: moduleDescription,
         position: Number(modulePosition),
         published: modulePublished,
+        resources: moduleResources,
       })
       setAcademy(state)
       setModuleId('')
       setModuleTitle('')
       setModuleDescription('')
+      setModuleResources([])
+      setResourceTitle('')
+      setResourceUrl('')
+      setResourceKind('auto')
+      setResourceDescription('')
       setModulePosition(String(state.modules.reduce((max, item) => Math.max(max, item.position), -1) + 1))
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Não foi possível salvar o módulo.')
@@ -372,7 +428,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
               {academy.modules.filter((module) => !module.archived).slice().sort((left, right) => left.position - right.position).map((module) => (
                 <div className="module-row" key={module.id}>
                   <div className="module-number">{String(module.position).padStart(2, '0')}</div>
-                  <div className="module-info"><strong>{module.title}</strong><span>{academy.activities.filter((item) => item.moduleId === module.id && item.published).length} atividades liberadas</span></div>
+                  <div className="module-info"><strong>{module.title}</strong><span>{academy.activities.filter((item) => item.moduleId === module.id && item.published).length} atividades liberadas{(module.resources?.length ?? 0) > 0 ? ` · ${module.resources!.length} ${module.resources!.length === 1 ? 'recurso' : 'recursos'}` : ''}</span></div>
                   <div className="module-status">{module.published ? 'Disponível' : 'Rascunho'}</div>
                 </div>
               ))}
@@ -389,6 +445,11 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
                   setModuleTitle('')
                   setModuleDescription('')
                   setModulePublished(true)
+                  setModuleResources([])
+                  setResourceTitle('')
+                  setResourceUrl('')
+                  setResourceKind('auto')
+                  setResourceDescription('')
                 }} type="button">Cancelar edição</button>}
               </div>
               <div className="form-grid">
@@ -409,14 +470,55 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
                 </label>
               </div>
               <div className="form-actions"><span className="local-hint">Módulos arquivados não são excluídos; tentativas existentes preservam seus snapshots.</span><button className="button button-primary" disabled={busy} type="submit">{moduleId ? 'Salvar módulo' : 'Criar módulo'}</button></div>
+              <div className="module-resources-editor">
+                <div className="panel-heading"><div><div className="eyebrow">CONTEÚDO DO MÓDULO</div><h3>Arquivos, vídeos e links</h3></div></div>
+                {moduleResources.length > 0 && <ul className="resource-draft-list">
+                  {moduleResources.map((resource) => (
+                    <li key={resource.id}>
+                      <span className="resource-kind-badge">{resourceKindLabel(resource.kind)}</span>
+                      <strong>{resource.title}</strong>
+                      <span className="resource-draft-url">{resource.url}</span>
+                      <button aria-label={`Remover recurso ${resource.title}`} className="icon-button" onClick={() => setModuleResources((current) => current.filter((item) => item.id !== resource.id))} type="button"><Trash2 size={15} /></button>
+                    </li>
+                  ))}
+                </ul>}
+                <div className="form-grid">
+                  <label className="form-field">Título do recurso
+                    <input maxLength={120} onChange={(event) => setResourceTitle(event.target.value)} placeholder="Ex.: Aula de triagem de alertas" value={resourceTitle} />
+                  </label>
+                  <label className="form-field">URL do recurso
+                    <input maxLength={2048} onChange={(event) => setResourceUrl(event.target.value)} placeholder="https://…" value={resourceUrl} />
+                  </label>
+                  <label className="form-field">Tipo
+                    <select onChange={(event) => setResourceKind(event.target.value as 'auto' | ModuleResource['kind'])} value={resourceKind}>
+                      <option value="auto">Detectar automaticamente</option>
+                      <option value="video">Vídeo</option>
+                      <option value="file">Arquivo</option>
+                      <option value="link">Link</option>
+                    </select>
+                  </label>
+                  <label className="form-field form-span">Descrição do recurso (opcional)
+                    <input maxLength={500} onChange={(event) => setResourceDescription(event.target.value)} value={resourceDescription} />
+                  </label>
+                </div>
+                <div className="form-actions"><span className="local-hint">Vídeos do YouTube/Vimeo e arquivos de vídeo, PDF ou imagem abrem dentro da plataforma; os demais links abrem em nova aba.</span><button className="button button-outline" onClick={addModuleResource} type="button"><Plus size={15} /> Adicionar recurso</button></div>
+              </div>
             </form>}
             {session.profile.role === 'admin' && <button className="text-button" onClick={() => setShowArchivedModules((value) => !value)}>{showArchivedModules ? 'Ocultar arquivados' : 'Ver arquivados'}</button>}
             <section className="panel firebase-data-panel">
               {academy.modules.filter((module) => !module.deletedAt && (showArchivedModules || !module.archived)).slice().sort((left, right) => left.position - right.position).map((module) => (
                 <div className="module-row" key={module.id}>
                   <div className="module-number">{String(module.position).padStart(2, '0')}</div>
-                  <div className="module-info"><strong>{module.title}</strong><span>{module.description}</span></div>
+                  <div className="module-info"><strong>{module.title}</strong><span>{module.description}</span>{(module.resources?.length ?? 0) > 0 && <span className="module-resource-count">{module.resources!.length} {module.resources!.length === 1 ? 'recurso' : 'recursos'}</span>}</div>
                   <div className="module-status">{module.archived ? 'Arquivado' : module.published ? 'Disponível' : 'Rascunho'}</div>
+                  {(module.resources?.length ?? 0) > 0 && (
+                    <details className="module-resources">
+                      <summary>Ver recursos ({module.resources!.length})</summary>
+                      <div className="module-resources-list">
+                        {module.resources!.map((resource) => <ModuleResourceViewer key={resource.id} resource={resource} />)}
+                      </div>
+                    </details>
+                  )}
                   {session.profile.role === 'admin' && <>
                     <button className="button button-outline button-small" disabled={module.archived} onClick={() => {
                       setModuleId(module.id)
@@ -424,6 +526,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
                       setModuleDescription(module.description)
                       setModulePosition(String(module.position))
                       setModulePublished(module.published)
+                      setModuleResources(module.resources ?? [])
                     }}>Editar</button>
                     <button className="button button-outline button-small" onClick={() => {
                       const verb = module.archived ? 'restaurar' : 'arquivar'
@@ -462,6 +565,43 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
         </footer>
       </main>
     </div>
+  )
+}
+
+function resourceKindLabel(kind: ModuleResource['kind']): string {
+  return { video: 'Vídeo', file: 'Arquivo', link: 'Link' }[kind]
+}
+
+function ModuleResourceViewer({ resource }: { resource: ModuleResource }) {
+  const embedUrl = resourceEmbedUrl(resource)
+  const directVideo = resource.kind === 'video' && isDirectVideoUrl(resource.url)
+  const previewable = resource.kind === 'file' && isPreviewableFile(resource.url)
+  const isPdf = previewable && /\.pdf$/i.test(resource.url.split(/[?#]/)[0] ?? '')
+  const isImage = previewable && !isPdf
+  return (
+    <article className="module-resource">
+      <div className="module-resource-heading">
+        {resource.kind === 'video' ? <Play size={16} /> : resource.kind === 'file' ? <FileText size={16} /> : <Link2 size={16} />}
+        <div><strong>{resource.title}</strong><span>{resourceKindLabel(resource.kind)}</span></div>
+      </div>
+      {resource.description && <p className="module-resource-description">{resource.description}</p>}
+      {embedUrl && (
+        <div className="module-resource-embed">
+          <iframe allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin" src={embedUrl} title={resource.title} />
+        </div>
+      )}
+      {directVideo && <video className="module-resource-video" controls preload="metadata" src={resource.url} />}
+      {isPdf && <iframe className="module-resource-pdf" src={resource.url} title={resource.title} />}
+      {isImage && <img alt={resource.title} className="module-resource-image" loading="lazy" src={resource.url} />}
+      {!embedUrl && !directVideo && !previewable && (
+        <a className="button button-outline button-small" href={resource.url} rel="noreferrer" target="_blank">
+          Abrir recurso <ExternalLink size={14} />
+        </a>
+      )}
+      {(embedUrl || directVideo || previewable) && (
+        <a className="text-button" href={resource.url} rel="noreferrer" target="_blank">Abrir em nova aba <ExternalLink size={13} /></a>
+      )}
+    </article>
   )
 }
 

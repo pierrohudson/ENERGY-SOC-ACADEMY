@@ -14,6 +14,16 @@ export interface Profile {
   active?: boolean
 }
 
+export type ModuleResourceKind = 'video' | 'file' | 'link'
+
+export interface ModuleResource {
+  id: string
+  title: string
+  kind: ModuleResourceKind
+  url: string
+  description?: string
+}
+
 export interface LearningModule {
   id: string
   title: string
@@ -22,6 +32,7 @@ export interface LearningModule {
   published: boolean
   archived?: boolean
   deletedAt?: string | null
+  resources?: ModuleResource[]
 }
 
 export interface ActivityLog {

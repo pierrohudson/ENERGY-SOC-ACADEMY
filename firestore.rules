@@ -34,13 +34,34 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function validModuleResource(resource) {
+      return resource is map
+        && resource.keys().hasAll(['id', 'title', 'kind', 'url'])
+        && resource.keys().hasOnly(['id', 'title', 'kind', 'url', 'description'])
+        && resource.id is string
+        && resource.id.matches('^[A-Za-z0-9-]+$')
+        && resource.title is string
+        && resource.title.size() > 0
+        && resource.title.size() <= 120
+        && resource.kind in ['video', 'file', 'link']
+        && resource.url is string
+        && resource.url.size() > 0
+        && resource.url.size() <= 2048
+        && resource.url.matches('^https?://.*')
+        && (!resource.keys().hasAny(['description']) || resource.description is string)
+        && (!resource.keys().hasAny(['description']) || resource.description.size() <= 500);
+    }
+
     function validModule(data) {
       return data.keys().hasAll(['title', 'description', 'position', 'published', 'updatedAt'])
-        && data.keys().hasOnly(['title', 'description', 'position', 'published', 'archived', 'archivedPublished', 'deletedAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'description', 'position', 'published', 'archived', 'archivedPublished', 'deletedAt', 'resources', 'updatedAt'])
         && (!data.keys().hasAny(['deletedAt']) || data.deletedAt == null || data.deletedAt is timestamp)
         && (!data.keys().hasAny(['archived']) || data.archived is bool)
         && (!data.keys().hasAny(['archivedPublished']) || data.archivedPublished is bool)
         && (!(data.keys().hasAny(['archived']) && data.archived == true) || data.published == false)
+        && (!data.keys().hasAny(['resources']) || data.resources is list)
+        && (!data.keys().hasAny(['resources']) || data.resources.size() <= 20)
+        && (!data.keys().hasAny(['resources']) || data.resources.all(x, validModuleResource(x)))
         && data.title is string
         && data.title.size() > 0
         && data.title.size() <= 200

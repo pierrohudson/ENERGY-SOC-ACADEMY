@@ -30,6 +30,8 @@ import type { AcademyOperations, AcademyRepository } from '../repositories/acade
 import type { FirestoreAnswerKeyDocument } from './firestoreModel'
 import { getFirebaseClient } from './firebaseClient'
 import { submissionDocumentId } from './firestoreModel'
+import { validateModuleResources } from '../../lib/moduleResources'
+import type { ModuleResource } from '../../types/domain'
 
 type FirebaseRole = 'admin' | 'student'
 
@@ -131,7 +133,27 @@ function mapModule(id: string, value: unknown): LearningModule {
     published: booleanField(data, 'published', `modules/${id}`),
     archived: data.archived === true,
     deletedAt: data.deletedAt instanceof Timestamp ? data.deletedAt.toDate().toISOString() : null,
+    resources: mapModuleResources(data.resources),
   }
+}
+
+function mapModuleResources(value: unknown): ModuleResource[] {
+  if (!Array.isArray(value)) return []
+  const resources: ModuleResource[] = []
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue
+    const record = item as Record<string, unknown>
+    const id = typeof record.id === 'string' ? record.id : ''
+    const title = typeof record.title === 'string' ? record.title : ''
+    const url = typeof record.url === 'string' ? record.url : ''
+    const kind = record.kind
+    if (!id || !title || !url || (kind !== 'video' && kind !== 'file' && kind !== 'link')) continue
+    const description = typeof record.description === 'string' && record.description.trim()
+      ? record.description.trim()
+      : undefined
+    resources.push({ id, title, kind, url, ...(description ? { description } : {}) })
+  }
+  return resources
 }
 
 function mapVersion(
@@ -569,11 +591,13 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     description: string
     position: number
     published: boolean
+    resources?: ModuleResource[]
   }): Promise<AcademyState> {
     if (this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode gerenciar módulos.')
     if (!input.title.trim() || input.title.length > 200) throw new Error('Informe um título de módulo com até 200 caracteres.')
     if (input.description.length > 2000) throw new Error('A descrição do módulo deve ter até 2.000 caracteres.')
     if (!Number.isSafeInteger(input.position) || input.position < 0) throw new Error('A posição do módulo deve ser um inteiro não negativo.')
+    const resources = validateModuleResources(input.resources ?? [])
     const id = input.id ?? `module-${crypto.randomUUID()}`
     if (!/^[A-Za-z0-9-]+$/.test(id)) throw new Error('O ID do módulo não é válido para o Firestore.')
     const { firestore } = getFirebaseClient()
@@ -591,6 +615,7 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
       position: input.position,
       published: input.published,
       archived: false,
+      resources,
       updatedAt: serverTimestamp(),
     })
     return this.load()
