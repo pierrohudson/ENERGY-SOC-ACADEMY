@@ -89,6 +89,7 @@ export interface AnswerEvaluation {
 export interface Evaluation {
   id: string
   submissionId: string
+  studentId: string
   score: number
   totalPoints: number
   feedback: string

@@ -78,6 +78,7 @@ export default function ActivityWorkspace({
   const [showArchivedActivities, setShowArchivedActivities] = useState(false)
   const [editingActivity, setEditingActivity] = useState<ActivityInput | null>(null)
   const [selectedSubmissionId, setSelectedSubmissionId] = useState('')
+  const [selectedStudentId, setSelectedStudentId] = useState('')
   const [studentActivityId, setStudentActivityId] = useState('')
   const [studentSubmissionId, setStudentSubmissionId] = useState('')
   const [answers, setAnswers] = useState<Record<string, string>>({})
@@ -191,7 +192,8 @@ export default function ActivityWorkspace({
 
   function openSubmission(submission: Submission) {
     setSelectedSubmissionId(submission.id)
-    const evaluations = state.evaluations.find((item) => item.submissionId === submission.id)
+    setSelectedStudentId(submission.studentId)
+    const evaluations = state.evaluations.find((item) => item.submissionId === submission.id && item.studentId === submission.studentId)
     setEvaluationScores(
       Object.fromEntries(
         submission.snapshot.questions.map((question) => [
@@ -363,12 +365,12 @@ export default function ActivityWorkspace({
       )
     }
 
-    const reviewingSubmission = state.submissions.find((item) => item.id === selectedSubmissionId)
+    const reviewingSubmission = state.submissions.find((item) => item.id === selectedSubmissionId && item.studentId === selectedStudentId)
     if (reviewingSubmission) {
-      const existingEvaluation = state.evaluations.find((item) => item.submissionId === reviewingSubmission.id)
+      const existingEvaluation = state.evaluations.find((item) => item.submissionId === reviewingSubmission.id && item.studentId === reviewingSubmission.studentId)
       return (
         <div className="lab-page">
-          <button className="lab-back-button" onClick={() => setSelectedSubmissionId('')}><ArrowLeft size={16} /> Voltar à gestão</button>
+          <button className="lab-back-button" onClick={() => { setSelectedSubmissionId(''); setSelectedStudentId('') }}><ArrowLeft size={16} /> Voltar à gestão</button>
           <div className="lab-heading">
             <div className="eyebrow">MODO INSTRUTOR · CORREÇÃO MANUAL</div>
             <h1>{reviewingSubmission.snapshot.title}</h1>
@@ -428,8 +430,9 @@ export default function ActivityWorkspace({
                         awardedPoints: Number(evaluationScores[question.id] ?? 0),
                         feedback: evaluationNotes[question.id] ?? '',
                       }))
-                      run(() => actions.evaluateSubmission(reviewingSubmission.id, activeActorId, scores, generalFeedback), () => {
+                      run(() => actions.evaluateSubmission(reviewingSubmission.id, activeActorId, scores, generalFeedback, reviewingSubmission.studentId), () => {
                         setSelectedSubmissionId('')
+                        setSelectedStudentId('')
                       })
                     }}
                   ><Check size={15} /> Salvar nota e feedback</button>
@@ -446,8 +449,9 @@ export default function ActivityWorkspace({
                         awardedPoints: Number(evaluationScores[question.id] ?? 0),
                         feedback: evaluationNotes[question.id] ?? '',
                       }))
-                      run(() => actions.requestRevision(reviewingSubmission.id, activeActorId, scores, generalFeedback), () => {
+                      run(() => actions.requestRevision(reviewingSubmission.id, activeActorId, scores, generalFeedback, reviewingSubmission.studentId), () => {
                         setSelectedSubmissionId('')
+                        setSelectedStudentId('')
                       })
                     }}
                   >Solicitar nova tentativa</button>
@@ -498,7 +502,7 @@ export default function ActivityWorkspace({
           {submittedSubmissions.length === 0 ? (
             <p className="empty-state">Nenhuma tentativa aguardando correção.</p>
           ) : submittedSubmissions.map((submission) => (
-            <div className="correction-row" key={submission.id}>
+            <div className="correction-row" key={`${submission.studentId}__${submission.id}`}>
               <div><strong>{submission.snapshot.title}</strong><span>{persistenceMode === 'firebase' ? (state.profiles.find((profile) => profile.id === submission.studentId)?.displayName ?? `UID ${submission.studentId}`) : 'Aluno demonstração'} · Tentativa {submission.attempt} · {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString('pt-BR') : ''}</span></div>
               <button className="button button-primary button-small" onClick={() => openSubmission(submission)}>Corrigir <ArrowRight size={14} /></button>
             </div>
@@ -511,7 +515,7 @@ export default function ActivityWorkspace({
 
   if (studentActivity) {
     const studentEvaluation = activeStudentSubmission
-      ? state.evaluations.find((item) => item.submissionId === activeStudentSubmission.id)
+      ? state.evaluations.find((item) => item.submissionId === activeStudentSubmission.id && item.studentId === activeStudentSubmission.studentId)
       : undefined
     const isEditable = activeStudentSubmission?.status === 'draft'
     return (
@@ -629,7 +633,7 @@ export default function ActivityWorkspace({
               {studentSubmissions.filter((item) => item.activityId === studentActivityId).length === 0 ? (
                 <p>Nenhuma tentativa iniciada.</p>
               ) : studentSubmissions.filter((item) => item.activityId === studentActivityId).map((submission) => {
-                const evaluation = state.evaluations.find((item) => item.submissionId === submission.id)
+                const evaluation = state.evaluations.find((item) => item.submissionId === submission.id && item.studentId === submission.studentId)
                 return (
                   <button aria-label={`Abrir tentativa ${submission.attempt}${evaluation ? `, nota ${evaluation.score.toFixed(1)} de 10` : `, ${statusLabel(submission.status)}`}`} className={`attempt-row ${activeStudentSubmission?.id === submission.id ? 'attempt-row-active' : ''}`} key={submission.id} onClick={() => setStudentSubmissionId(submission.id)}>
                     <span><strong>Tentativa {submission.attempt}</strong><small>Versão v{submission.snapshot.version} · {new Date(submission.createdAt).toLocaleDateString('pt-BR')}</small></span>

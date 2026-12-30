@@ -113,7 +113,7 @@ export default function StudentsAdminPage({
         <section className="panel firebase-data-panel">
           <div className="panel-heading"><div><div className="eyebrow">DESEMPENHO INDIVIDUAL</div><h2>{selected.displayName}</h2></div><span className={selected.active ? 'published-badge' : 'draft-badge'}>{selected.active ? 'Ativo' : 'Desativado'}</span></div>
           {studentSubmissions.map((submission) => {
-            const evaluation = evaluations.find((item) => item.submissionId === submission.id)
+            const evaluation = evaluations.find((item) => item.submissionId === submission.id && item.studentId === submission.studentId)
             return (
               <button className="performance-row" key={submission.id} onClick={() => onOpenSubmission(submission)} type="button">
                 <span><strong>{submission.snapshot.title}</strong><small>Tentativa {submission.attempt} · v{submission.snapshot.version} · {statusLabel(submission.status)}</small></span>

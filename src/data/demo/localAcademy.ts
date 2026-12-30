@@ -333,6 +333,7 @@ export function evaluateSubmission(
     const evaluation: Evaluation = {
       id: createId(),
       submissionId,
+      studentId: submission.studentId,
       score: Math.round((awardedPoints / totalPoints) * 100) / 10,
       totalPoints,
       feedback: feedback.trim(),

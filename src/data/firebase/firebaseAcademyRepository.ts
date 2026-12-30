@@ -408,6 +408,7 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
       const evaluation: Evaluation = {
         id: 'final',
         submissionId: submission.id,
+        studentId: submission.studentId,
         score: numberField(value, 'score', `evaluation/${submission.id}`),
         totalPoints: numberField(value, 'totalPoints', `evaluation/${submission.id}`),
         feedback: stringField(value, 'feedback', `evaluation/${submission.id}`),
@@ -507,8 +508,8 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     return (await this.load()).submissions.filter((submission) => submission.studentId === studentId)
   }
 
-  async getEvaluation(submissionId: string): Promise<Evaluation | null> {
-    return (await this.load()).evaluations.find((evaluation) => evaluation.submissionId === submissionId) ?? null
+  async getEvaluation(submissionId: string, studentId?: string): Promise<Evaluation | null> {
+    return (await this.load()).evaluations.find((evaluation) => evaluation.submissionId === submissionId && (studentId === undefined || evaluation.studentId === studentId)) ?? null
   }
 
   async setModuleArchived(moduleId: string, archived: boolean): Promise<AcademyState> {
@@ -761,8 +762,9 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     actorId: string,
     answers: AnswerEvaluation[],
     feedback: string,
+    studentId?: string,
   ): Promise<AcademyState> {
-    return this.recordEvaluation(submissionId, actorId, answers, feedback, false)
+    return this.recordEvaluation(submissionId, actorId, answers, feedback, false, studentId)
   }
 
   async requestRevision(
@@ -770,9 +772,10 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     actorId: string,
     answers: AnswerEvaluation[],
     feedback: string,
+    studentId?: string,
   ): Promise<AcademyState> {
     if (!feedback.trim()) throw new Error('Escreva um feedback antes de solicitar revisão.')
-    return this.recordEvaluation(submissionId, actorId, answers, feedback, true)
+    return this.recordEvaluation(submissionId, actorId, answers, feedback, true, studentId)
   }
 
   private async recordEvaluation(
@@ -781,12 +784,13 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     answers: AnswerEvaluation[],
     feedback: string,
     revisionRequested: boolean,
+    studentId?: string,
   ): Promise<AcademyState> {
     if (actorId !== this.uid || this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode corrigir tentativas.')
     const state = await this.load()
-    const submission = state.submissions.find((item) => item.id === submissionId)
+    const submission = state.submissions.find((item) => item.id === submissionId && (studentId === undefined || item.studentId === studentId))
     if (!submission || submission.status !== 'submitted') throw new Error('Esta tentativa não está aguardando correção.')
-    if (state.evaluations.some((item) => item.submissionId === submissionId)) {
+    if (state.evaluations.some((item) => item.submissionId === submissionId && item.studentId === submission.studentId)) {
       throw new Error('Esta tentativa já possui avaliação imutável.')
     }
     const { totalPoints, score } = requireAnswers(submission, answers)

@@ -437,4 +437,144 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
     expect(evaluated.submissions.find((item) => item.id === loadedSecond!.id)?.answers['question-isolation'])
       .toBe('Resposta do aluno B.')
   })
+
+  it('keeps legacy submission ids unique per student when correcting the second student', async () => {
+    const administrator = admin
+    if (!administrator) throw new Error('A conta admin do Emulator não foi criada.')
+    await signOut(getFirebaseClient().auth)
+    await environment.clearFirestore()
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await Promise.all([
+        setDoc(doc(context.firestore(), 'profiles', administrator.uid), {
+          displayName: 'Admin de IDs legados',
+          role: 'admin',
+          active: true,
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(context.firestore(), 'modules', 'module-legacy-emulator'), {
+          title: 'Módulo de IDs legados',
+          description: 'Conteúdo fictício para o Emulator.',
+          position: 0,
+          published: true,
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(context.firestore(), 'activities', 'activity-legacy-emulator'), {
+          moduleId: 'module-legacy-emulator',
+          title: 'Atividade de IDs legados fictícia',
+          description: 'Atividade exclusiva do Emulator.',
+          published: true,
+          currentVersion: 'v1',
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(context.firestore(), 'activities', 'activity-legacy-emulator', 'versions', 'v1'), {
+          moduleId: 'module-legacy-emulator',
+          title: 'Atividade de IDs legados fictícia',
+          description: 'Snapshot publicado no Emulator.',
+          context: 'Contexto inventado para teste de IDs legados.',
+          published: true,
+          version: 1,
+          logs: [],
+          questionIds: ['question-legacy'],
+          questionPrompts: ['Qual é a conclusão do cenário?'],
+          questionPoints: [10],
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(context.firestore(), 'activities', 'activity-legacy-emulator', 'answerKeys', 'v1'), {
+          criteria: { 'question-legacy': ['Justifica a conclusão com evidências.'] },
+          points: { 'question-legacy': 10 },
+          totalPoints: 10,
+        }),
+      ])
+    })
+
+    const firstStudent = (await createUserWithEmailAndPassword(
+      getFirebaseClient().auth,
+      'demo-legacy-a@example.test',
+      'demo-password-only-for-emulator',
+    )).user
+    await signOut(getFirebaseClient().auth)
+    const secondStudent = (await createUserWithEmailAndPassword(
+      getFirebaseClient().auth,
+      'demo-legacy-b@example.test',
+      'demo-password-only-for-emulator',
+    )).user
+    await signOut(getFirebaseClient().auth)
+
+    const legacySubmissionId = 'activity-legacy-emulator__1'
+    await environment.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore()
+      await Promise.all([
+        setDoc(doc(db, 'profiles', firstStudent.uid), {
+          displayName: 'Aluno legado A',
+          role: 'student',
+          active: true,
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(db, 'profiles', secondStudent.uid), {
+          displayName: 'Aluno legado B',
+          role: 'student',
+          active: true,
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(db, 'students', firstStudent.uid, 'submissions', legacySubmissionId), {
+          activityId: 'activity-legacy-emulator',
+          studentId: firstStudent.uid,
+          attemptNumber: 1,
+          parentSubmissionId: null,
+          status: 'submitted',
+          answers: { 'question-legacy': 'Resposta do aluno legado A.' },
+          reviewFeedback: null,
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+          submittedAt: new Date('2025-01-01T00:00:00.000Z'),
+          reviewedAt: null,
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(db, 'students', secondStudent.uid, 'submissions', legacySubmissionId), {
+          activityId: 'activity-legacy-emulator',
+          studentId: secondStudent.uid,
+          attemptNumber: 1,
+          parentSubmissionId: null,
+          status: 'submitted',
+          answers: { 'question-legacy': 'Resposta do aluno legado B.' },
+          reviewFeedback: null,
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+          submittedAt: new Date('2025-01-01T00:00:00.000Z'),
+          reviewedAt: null,
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+      ])
+    })
+
+    await signInWithEmailPassword('demo-admin@example.test', 'demo-admin-password-only-for-emulator')
+    const adminRepository = new FirebaseAcademyRepository(administrator.uid, 'admin')
+    const loaded = await adminRepository.load()
+    expect(loaded.submissions).toHaveLength(2)
+    expect(loaded.submissions.filter((item) => item.id === legacySubmissionId)).toHaveLength(2)
+    expect(loaded.submissions.find((item) => item.studentId === firstStudent.uid)?.answers['question-legacy'])
+      .toBe('Resposta do aluno legado A.')
+    expect(loaded.submissions.find((item) => item.studentId === secondStudent.uid)?.answers['question-legacy'])
+      .toBe('Resposta do aluno legado B.')
+
+    const evaluated = await adminRepository.evaluateSubmission(
+      legacySubmissionId,
+      administrator.uid,
+      [{ questionId: 'question-legacy', awardedPoints: 8, feedback: 'Comentário do aluno legado B.' }],
+      'Feedback do aluno legado B.',
+      secondStudent.uid,
+    )
+    const secondSubmission = evaluated.submissions.find((item) => item.studentId === secondStudent.uid)
+    const firstSubmission = evaluated.submissions.find((item) => item.studentId === firstStudent.uid)
+    expect(secondSubmission?.status).toBe('reviewed')
+    expect(secondSubmission?.answers['question-legacy']).toBe('Resposta do aluno legado B.')
+    expect(firstSubmission?.status).toBe('submitted')
+    expect(firstSubmission?.answers['question-legacy']).toBe('Resposta do aluno legado A.')
+    expect(evaluated.evaluations).toHaveLength(1)
+    expect(evaluated.evaluations[0].studentId).toBe(secondStudent.uid)
+    expect(evaluated.evaluations[0].score).toBe(8)
+    expect(await adminRepository.getEvaluation(legacySubmissionId, firstStudent.uid)).toBeNull()
+    expect((await adminRepository.getEvaluation(legacySubmissionId, secondStudent.uid))?.score).toBe(8)
+  })
 })

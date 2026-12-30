@@ -20,7 +20,7 @@ export interface AcademyRepository {
   setActivityArchived?(activityId: string, archived: boolean): Promise<AcademyState>
   deleteModule?(moduleId: string): Promise<AcademyState>
   deleteActivity?(activityId: string): Promise<AcademyState>
-  getEvaluation(submissionId: string): Promise<Evaluation | null>
+  getEvaluation(submissionId: string, studentId?: string): Promise<Evaluation | null>
 }
 
 export interface AcademyOperations {
@@ -38,12 +38,14 @@ export interface AcademyOperations {
     actorId: string,
     answers: AnswerEvaluation[],
     feedback: string,
+    studentId?: string,
   ): AcademyState | Promise<AcademyState>
   requestRevision(
     submissionId: string,
     actorId: string,
     answers: AnswerEvaluation[],
     feedback: string,
+    studentId?: string,
   ): AcademyState | Promise<AcademyState>
   setActivityArchived?(activityId: string, archived: boolean): Promise<AcademyState>
   deleteActivity?(activityId: string): Promise<AcademyState>
