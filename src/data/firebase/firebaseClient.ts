@@ -140,7 +140,7 @@ let storageEmulatorConnected = false
 export function getFirebaseClient(): FirebaseClient {
   if (client) return client
 
-  const config = {
+  const config: Record<string, string> = {
     apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
     authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
     projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
@@ -150,6 +150,11 @@ export function getFirebaseClient(): FirebaseClient {
     throw new Error('Configure as variáveis VITE_FIREBASE_* antes de usar o Firebase.')
   }
   const emulatorMode = import.meta.env.VITE_FIREBASE_USE_EMULATORS === 'true'
+  if (import.meta.env.VITE_FIREBASE_STORAGE_BUCKET) {
+    config.storageBucket = import.meta.env.VITE_FIREBASE_STORAGE_BUCKET
+  } else if (emulatorMode) {
+    config.storageBucket = `${config.projectId}.appspot.com`
+  }
   const authEndpoint = emulatorMode
     ? parseEmulatorEndpoint(import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_HOST)
     : null
