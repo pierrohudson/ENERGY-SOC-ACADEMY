@@ -13,26 +13,43 @@ function extensionOf(url: string): string {
 }
 
 export function detectResourceKind(url: string): ModuleResourceKind {
-  let parsed: URL
+  let parsed: URL | null = null
   try {
     parsed = new URL(url.trim())
   } catch {
-    return 'link'
+    parsed = null
   }
-  const host = parsed.hostname.toLowerCase()
-  if (host === 'youtube.com' || host === 'www.youtube.com' || host === 'youtu.be' || host === 'm.youtube.com') {
-    return 'video'
-  }
-  if (host === 'vimeo.com' || host === 'www.vimeo.com' || host === 'player.vimeo.com') {
-    return 'video'
-  }
-  if (host === 'drive.google.com') {
-    return 'file'
+  if (parsed) {
+    const host = parsed.hostname.toLowerCase()
+    if (host === 'youtube.com' || host === 'www.youtube.com' || host === 'youtu.be' || host === 'm.youtube.com') {
+      return 'video'
+    }
+    if (host === 'vimeo.com' || host === 'www.vimeo.com' || host === 'player.vimeo.com') {
+      return 'video'
+    }
+    if (host === 'drive.google.com') {
+      return 'file'
+    }
   }
   const extension = extensionOf(url)
   if (VIDEO_EXTENSIONS.includes(extension)) return 'video'
   if (FILE_EXTENSIONS.includes(extension)) return 'file'
   return 'link'
+}
+
+export function isLocalResourcePath(url: string): boolean {
+  return /^\/?(?:ENERGY-SOC-ACADEMY\/)?recursos\/.+/i.test(url.trim())
+}
+
+export function resolveResourceUrl(url: string): string {
+  const trimmed = url.trim()
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  const match = /^\/?(?:ENERGY-SOC-ACADEMY\/)?recursos\/(.+)$/i.exec(trimmed)
+  if (match) {
+    const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`
+    return `${base}recursos/${match[1]}`
+  }
+  return trimmed
 }
 
 export function youtubeVideoId(url: string): string | null {
@@ -156,14 +173,16 @@ export function validateModuleResources(resources: ModuleResource[]): ModuleReso
     }
     const url = resource.url.trim()
     if (!url || url.length > 2048) throw new Error('Informe a URL do recurso com até 2.048 caracteres.')
-    let parsed: URL
-    try {
-      parsed = new URL(url)
-    } catch {
-      throw new Error('A URL do recurso é inválida.')
-    }
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      throw new Error('A URL do recurso deve começar com http:// ou https://.')
+    if (!isLocalResourcePath(url)) {
+      let parsed: URL
+      try {
+        parsed = new URL(url)
+      } catch {
+        throw new Error('A URL do recurso é inválida.')
+      }
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        throw new Error('A URL do recurso deve começar com http:// ou https://.')
+      }
     }
     const description = resource.description?.trim()
     if (description && description.length > 500) throw new Error('A descrição do recurso deve ter até 500 caracteres.')

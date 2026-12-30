@@ -4,7 +4,9 @@ import {
   detectResourceKindFromFileName,
   googleDriveEmbedUrl,
   isDirectVideoUrl,
+  isLocalResourcePath,
   isPreviewableFile,
+  resolveResourceUrl,
   resourceEmbedUrl,
   resourceTitleFromFileName,
   sanitizeStorageFileName,
@@ -100,6 +102,19 @@ describe('moduleResources', () => {
     expect(() => validateResourceFile({ name: 'planilha.xlsx', size: 1024 })).not.toThrow()
     expect(() => validateResourceFile({ name: 'arquivo.xyz', size: 1024 })).toThrow()
     expect(() => validateResourceFile({ name: '', size: 1024 })).toThrow()
+  })
+
+  it('resolves local recursos/ paths against the app base and detects their kind', () => {
+    expect(isLocalResourcePath('recursos/manual.pdf')).toBe(true)
+    expect(isLocalResourcePath('/ENERGY-SOC-ACADEMY/recursos/manual.pdf')).toBe(true)
+    expect(isLocalResourcePath('https://example.test/manual.pdf')).toBe(false)
+    expect(resolveResourceUrl('recursos/manual.pdf')).toBe(`${import.meta.env.BASE_URL}recursos/manual.pdf`)
+    expect(resolveResourceUrl('/ENERGY-SOC-ACADEMY/recursos/manual.pdf')).toBe(`${import.meta.env.BASE_URL}recursos/manual.pdf`)
+    expect(resolveResourceUrl('https://example.test/manual.pdf')).toBe('https://example.test/manual.pdf')
+    expect(detectResourceKind('recursos/manual.pdf')).toBe('file')
+    expect(detectResourceKind('recursos/aula.mp4')).toBe('video')
+    expect(() => validateModuleResources([{ id: 'local-1', title: 'Manual', kind: 'file', url: 'recursos/manual.pdf' }])).not.toThrow()
+    expect(() => validateModuleResources([{ id: 'local-1', title: 'Manual', kind: 'file', url: 'manual.pdf' }])).toThrow()
   })
 
   it('rejects invalid resources', () => {

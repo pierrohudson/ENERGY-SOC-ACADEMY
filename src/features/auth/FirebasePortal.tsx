@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   ArrowRight,
@@ -28,17 +28,15 @@ import {
   signOutCurrentUser,
   type FirebaseSession,
 } from '../../data/firebase/authRepository'
-import { uploadModuleResourceFile } from '../../data/firebase/firebaseClient'
 import type { AcademyState, ModuleResource, Profile, UserRole } from '../../types/domain'
 import {
   detectResourceKind,
-  detectResourceKindFromFileName,
   isDirectVideoUrl,
+  isLocalResourcePath,
   isPreviewableFile,
+  resolveResourceUrl,
   resourceEmbedUrl,
-  resourceTitleFromFileName,
   validateModuleResources,
-  validateResourceFile,
 } from '../../lib/moduleResources'
 import academyLogo from '../../assets/energy-soc-academy.webp.png'
 
@@ -74,9 +72,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
   const [resourceUrl, setResourceUrl] = useState('')
   const [resourceKind, setResourceKind] = useState<'auto' | ModuleResource['kind']>('auto')
   const [resourceDescription, setResourceDescription] = useState('')
-  const [uploadingResource, setUploadingResource] = useState(false)
   const [resourceFeedback, setResourceFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
-  const resourceFileInputRef = useRef<HTMLInputElement>(null)
   const [showArchivedModules, setShowArchivedModules] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [profiles, setProfiles] = useState<Profile[]>([])
@@ -223,7 +219,6 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
     setResourceKind('auto')
     setResourceDescription('')
     setResourceFeedback(null)
-    if (resourceFileInputRef.current) resourceFileInputRef.current.value = ''
   }
 
   function addModuleResource() {
@@ -248,37 +243,6 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
       setResourceFeedback({ kind: 'success', message: 'Recurso adicionado à lista. Salve o módulo para publicar.' })
     } catch (resourceError) {
       setResourceFeedback({ kind: 'error', message: resourceError instanceof Error ? resourceError.message : 'Recurso inválido.' })
-    }
-  }
-
-  async function handleResourceFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-    setUploadingResource(true)
-    setResourceFeedback(null)
-    try {
-      validateResourceFile(file)
-      const url = await uploadModuleResourceFile(moduleId, file)
-      const draft: ModuleResource = {
-        id: `resource-${crypto.randomUUID()}`,
-        title: resourceTitle.trim() || resourceTitleFromFileName(file.name),
-        kind: detectResourceKindFromFileName(file.name),
-        url,
-        ...(resourceDescription.trim() ? { description: resourceDescription } : {}),
-      }
-      setModuleResources((current) => validateModuleResources([...current, draft]))
-      setResourceTitle('')
-      setResourceDescription('')
-      setResourceFeedback({ kind: 'success', message: `Arquivo “${file.name}” enviado e adicionado à lista. Salve o módulo para publicar.` })
-    } catch (uploadError) {
-      const message = uploadError instanceof Error ? uploadError.message : 'Não foi possível enviar o arquivo.'
-      const storageHint = /storage|bucket|not-found|permission|unauthenticated/i.test(message)
-        ? ' Verifique se o Firebase Storage foi inicializado e se as regras de Storage foram publicadas.'
-        : ''
-      setResourceFeedback({ kind: 'error', message: `${message}${storageHint}` })
-    } finally {
-      setUploadingResource(false)
     }
   }
 
@@ -518,16 +482,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
                     <input maxLength={120} onChange={(event) => setResourceTitle(event.target.value)} placeholder="Ex.: Aula de triagem de alertas" value={resourceTitle} />
                   </label>
                   <label className="form-field">URL do recurso
-                    <input maxLength={2048} onChange={(event) => setResourceUrl(event.target.value)} placeholder="https://…" value={resourceUrl} />
-                  </label>
-                  <label className="form-field">Ou enviar arquivo
-                    <input
-                      accept="video/*,image/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar,.7z,.txt,.csv,.json"
-                      disabled={uploadingResource}
-                      onChange={handleResourceFileChange}
-                      ref={resourceFileInputRef}
-                      type="file"
-                    />
+                    <input maxLength={2048} onChange={(event) => setResourceUrl(event.target.value)} placeholder="https://… ou recursos/nome-do-arquivo.pdf" value={resourceUrl} />
                   </label>
                   <label className="form-field">Tipo
                     <select onChange={(event) => setResourceKind(event.target.value as 'auto' | ModuleResource['kind'])} value={resourceKind}>
@@ -541,7 +496,13 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
                     <input maxLength={500} onChange={(event) => setResourceDescription(event.target.value)} value={resourceDescription} />
                   </label>
                 </div>
-                <div className="form-actions"><span className="local-hint">Ao escolher um arquivo, ele é enviado e adicionado automaticamente — não é preciso URL nem clicar em “Adicionar por URL”. Para links, informe a URL e clique em “Adicionar por URL”. Vídeos do YouTube/Vimeo e links do Google Drive (PDF, vídeo, documento) abrem dentro da plataforma; os demais links abrem em nova aba. Arquivos enviados vão para o Firebase Storage (máx. 20 MB).</span><button className="button button-outline" disabled={uploadingResource || !resourceUrl.trim()} onClick={addModuleResource} type="button"><Plus size={15} /> {uploadingResource ? 'Enviando arquivo…' : 'Adicionar por URL'}</button></div>
+                <div className="form-actions"><span className="local-hint">Sem custo extra: suba o arquivo no Google Drive (grátis), compartilhe como “qualquer pessoa com o link” e cole o link aqui; ou coloque o arquivo em <code>public/recursos/</code> no repositório e use <code>recursos/nome-do-arquivo.pdf</code>. PDFs, imagens e vídeos do Drive e do YouTube/Vimeo abrem dentro da plataforma para o aluno ler e assistir.</span><button className="button button-outline" disabled={!resourceUrl.trim()} onClick={addModuleResource} type="button"><Plus size={15} /> Adicionar por URL</button></div>
+                {resourceUrl.trim() && (isLocalResourcePath(resourceUrl) || /^https?:\/\//i.test(resourceUrl.trim())) && (
+                  <div className="resource-preview">
+                    <p className="local-hint">Pré-visualização do recurso (como o aluno verá):</p>
+                    <ModuleResourceViewer resource={{ id: 'preview', title: resourceTitle.trim() || 'Pré-visualização', kind: resourceKind === 'auto' ? detectResourceKind(resourceUrl) : resourceKind, url: resourceUrl, ...(resourceDescription.trim() ? { description: resourceDescription } : {}) }} />
+                  </div>
+                )}
               </div>
             </form>}
             {session.profile.role === 'admin' && <button className="text-button" onClick={() => setShowArchivedModules((value) => !value)}>{showArchivedModules ? 'Ocultar arquivados' : 'Ver arquivados'}</button>}
@@ -613,11 +574,13 @@ function resourceKindLabel(kind: ModuleResource['kind']): string {
 }
 
 function ModuleResourceViewer({ resource }: { resource: ModuleResource }) {
-  const embedUrl = resourceEmbedUrl(resource)
-  const directVideo = resource.kind === 'video' && isDirectVideoUrl(resource.url)
-  const previewable = resource.kind === 'file' && isPreviewableFile(resource.url)
-  const isPdf = previewable && /\.pdf$/i.test(resource.url.split(/[?#]/)[0] ?? '')
+  const resolvedUrl = resolveResourceUrl(resource.url)
+  const embedUrl = resourceEmbedUrl(resolvedUrl)
+  const directVideo = resource.kind === 'video' && isDirectVideoUrl(resolvedUrl)
+  const previewable = resource.kind === 'file' && isPreviewableFile(resolvedUrl)
+  const isPdf = previewable && /\.pdf$/i.test(resolvedUrl.split(/[?#]/)[0] ?? '')
   const isImage = previewable && !isPdf
+  const showDownload = isPdf || isImage || directVideo
   return (
     <article className="module-resource">
       <div className="module-resource-heading">
@@ -630,16 +593,19 @@ function ModuleResourceViewer({ resource }: { resource: ModuleResource }) {
           <iframe allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin" src={embedUrl} title={resource.title} />
         </div>
       )}
-      {directVideo && <video className="module-resource-video" controls preload="metadata" src={resource.url} />}
-      {isPdf && <iframe className="module-resource-pdf" src={resource.url} title={resource.title} />}
-      {isImage && <img alt={resource.title} className="module-resource-image" loading="lazy" src={resource.url} />}
+      {directVideo && <video className="module-resource-video" controls preload="metadata" src={resolvedUrl} />}
+      {isPdf && <iframe className="module-resource-pdf" src={resolvedUrl} title={resource.title} />}
+      {isImage && <img alt={resource.title} className="module-resource-image" loading="lazy" src={resolvedUrl} />}
       {!embedUrl && !directVideo && !previewable && (
-        <a className="button button-outline button-small" href={resource.url} rel="noreferrer" target="_blank">
+        <a className="button button-outline button-small" href={resolvedUrl} rel="noreferrer" target="_blank">
           Abrir recurso <ExternalLink size={14} />
         </a>
       )}
       {(embedUrl || directVideo || previewable) && (
-        <a className="text-button" href={resource.url} rel="noreferrer" target="_blank">Abrir em nova aba <ExternalLink size={13} /></a>
+        <div className="module-resource-footer">
+          {showDownload && <a className="button button-outline button-small" download href={resolvedUrl}>Baixar</a>}
+          <a className="text-button" href={resolvedUrl} rel="noreferrer" target="_blank">Abrir em nova aba <ExternalLink size={13} /></a>
+        </div>
       )}
     </article>
   )
