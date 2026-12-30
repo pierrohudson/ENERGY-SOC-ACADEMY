@@ -296,7 +296,12 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
     })
     const { ref, uploadBytes } = await import('firebase/storage')
     const ctxStorage = environment.authenticatedContext(administrator.uid).storage()
-    await uploadBytes(ref(ctxStorage, 'modules/module-upload-emulator/resources/direto.bin'), new Uint8Array([1, 2, 3]), { contentType: 'application/octet-stream' })
+    try {
+      await uploadBytes(ref(ctxStorage, 'modules/module-upload-emulator/resources/direto.bin'), new Uint8Array([1, 2, 3]), { contentType: 'application/octet-stream' })
+    } catch (error) {
+      console.error('UPLOAD_DIRECT_DEBUG', JSON.stringify(error, Object.getOwnPropertyNames(error).concat(['serverResponse', 'customData']), 2))
+      throw error
+    }
     const url = await uploadModuleResourceFile('module-upload-emulator', new Blob(['conteudo ficticio'], { type: 'application/pdf' }), ctxStorage)
     expect(url).toContain('module-upload-emulator')
     const adminRepository = new FirebaseAcademyRepository(administrator.uid, 'admin')
