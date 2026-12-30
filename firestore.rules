@@ -204,7 +204,7 @@ service cloud.firestore {
 
     function validRevisionParent(studentId, activityId, parentSubmissionId, versionId) {
       return parentSubmissionId is string
-        && parentSubmissionId.matches('^[A-Za-z0-9-]+__[1-9][0-9]{0,5}$')
+        && parentSubmissionId.matches('^[A-Za-z0-9-]+(__[A-Za-z0-9-]+)?__[1-9][0-9]{0,5}$')
         && exists(/databases/$(database)/documents/students/$(studentId)/submissions/$(parentSubmissionId))
         && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(parentSubmissionId)).data.studentId == studentId
         && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(parentSubmissionId)).data.activityId == activityId
@@ -228,7 +228,8 @@ service cloud.firestore {
         && activityId.matches('^[A-Za-z0-9-]+$')
         && data.attemptNumber is string
         && data.attemptNumber.matches('^[1-9][0-9]{0,5}$')
-        && submissionId == activityId + '__' + data.attemptNumber
+        && (submissionId == activityId + '__' + data.attemptNumber
+          || submissionId == studentId + '__' + activityId + '__' + data.attemptNumber)
         && data.versionId is string
         && data.versionId.matches('^v[1-9][0-9]*$')
         && (data.parentSubmissionId == null
