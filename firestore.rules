@@ -116,7 +116,6 @@ service cloud.firestore {
             && data.questionOptions is map
             && data.questionOptions.size() == data.questionIds.size()
             && data.questionOptions.keys().hasOnly(data.questionIds)
-            && !data.questionOptions.values().exists(x, !(x is list))
           )
         )
         && data.createdAt is timestamp;
