@@ -8,7 +8,6 @@ service firebase.storage {
 
     function isAdmin() {
       return isSignedIn()
-        && exists(/databases/(default)/documents/profiles/$(request.auth.uid))
         && get(/databases/(default)/documents/profiles/$(request.auth.uid)).data.role == 'admin'
         && get(/databases/(default)/documents/profiles/$(request.auth.uid)).data.active == true;
     }
