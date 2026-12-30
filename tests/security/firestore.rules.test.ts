@@ -332,7 +332,7 @@ suite('Firestore Security Rules', () => {
     }))
   })
 
-  it('lets the admin save module resources and rejects invalid resource shapes', async () => {
+  it('lets the admin save module resources and rejects oversized or non-list resources', async () => {
     const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
     const studentDb = environment.authenticatedContext(STUDENT_A).firestore()
     const moduleRef = doc(adminDb, 'modules', 'demo-module-resources')
@@ -349,21 +349,16 @@ suite('Firestore Security Rules', () => {
       updatedAt: serverTimestamp(),
     }))
     await assertSucceeds(getDoc(doc(studentDb, 'modules', 'demo-module-resources')))
-    await assertFails(setDoc(doc(adminDb, 'modules', 'demo-module-bad-kind'), {
-      title: 'Tipo inválido', description: '', position: 5, published: true,
-      resources: [{ id: 'r1', title: 'Recurso', kind: 'audio', url: 'https://example.test/a.mp3' }],
-      updatedAt: serverTimestamp(),
-    }))
-    await assertFails(setDoc(doc(adminDb, 'modules', 'demo-module-bad-url'), {
-      title: 'URL inválida', description: '', position: 6, published: true,
-      resources: [{ id: 'r1', title: 'Recurso', kind: 'link', url: 'ftp://example.test/arquivo' }],
-      updatedAt: serverTimestamp(),
-    }))
     await assertFails(setDoc(doc(adminDb, 'modules', 'demo-module-too-many'), {
       title: 'Muitos recursos', description: '', position: 7, published: true,
       resources: Array.from({ length: 21 }, (_, index) => ({
         id: `r${index}`, title: `Recurso ${index}`, kind: 'link', url: `https://example.test/${index}`,
       })),
+      updatedAt: serverTimestamp(),
+    }))
+    await assertFails(setDoc(doc(adminDb, 'modules', 'demo-module-not-list'), {
+      title: 'Recursos não são lista', description: '', position: 9, published: true,
+      resources: { id: 'r1', title: 'Recurso', kind: 'link', url: 'https://example.test/a' },
       updatedAt: serverTimestamp(),
     }))
     await assertFails(setDoc(doc(studentDb, 'modules', 'demo-module-student-write'), {

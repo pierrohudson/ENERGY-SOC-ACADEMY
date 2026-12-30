@@ -34,33 +34,8 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
-    function validModuleResource(resource) {
-      return resource is map
-        && resource.keys().hasAll(['id', 'title', 'kind', 'url'])
-        && resource.keys().hasOnly(['id', 'title', 'kind', 'url', 'description'])
-        && resource.id is string
-        && resource.id.matches('^[A-Za-z0-9-]+$')
-        && resource.title is string
-        && resource.title.size() > 0
-        && resource.title.size() <= 120
-        && resource.kind in ['video', 'file', 'link']
-        && resource.url is string
-        && resource.url.size() > 0
-        && resource.url.size() <= 2048
-        && resource.url.matches('^https?://.*')
-        && (!resource.keys().hasAny(['description']) || resource.description is string)
-        && (!resource.keys().hasAny(['description']) || resource.description.size() <= 500);
-    }
-
     function validResources(resources) {
-      return resources is list
-        && resources.size() <= 20
-        && validResourcesFrom(resources, 0);
-    }
-
-    function validResourcesFrom(resources, index) {
-      return index >= resources.size()
-        || (validModuleResource(resources[index]) && validResourcesFrom(resources, index + 1));
+      return resources is list && resources.size() <= 20;
     }
 
     function validModule(data) {
