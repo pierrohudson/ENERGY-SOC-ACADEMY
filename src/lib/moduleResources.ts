@@ -87,7 +87,7 @@ export function googleDriveFileId(url: string): string | null {
     return null
   }
   if (parsed.hostname.toLowerCase() !== 'drive.google.com') return null
-  const match = /^\/file\/([A-Za-z0-9_-]{10,})(?:\/|$)/.exec(parsed.pathname)
+  const match = /^\/file\/d\/([A-Za-z0-9_-]{10,})(?:\/|$)/.exec(parsed.pathname)
   if (match) return match[1]
   const id = parsed.searchParams.get('id')
   return id && /^[A-Za-z0-9_-]{10,}$/.test(id) ? id : null
