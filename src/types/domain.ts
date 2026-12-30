@@ -1,5 +1,6 @@
 export type UserRole = 'instructor' | 'student'
 export type LogFormat = 'json' | 'text'
+export type QuestionType = 'open' | 'single_choice'
 export type SubmissionStatus =
   | 'draft'
   | 'submitted'
@@ -35,6 +36,8 @@ export interface ActivityQuestion {
   prompt: string
   points: number
   criteria: string[]
+  type?: QuestionType
+  options?: string[]
 }
 
 export interface Activity {
@@ -112,6 +115,7 @@ export interface AcademyState {
   schemaVersion: 1
   modules: LearningModule[]
   activities: Activity[]
+  profiles: Profile[]
   submissions: Submission[]
   evaluations: Evaluation[]
   events: AcademyEvent[]

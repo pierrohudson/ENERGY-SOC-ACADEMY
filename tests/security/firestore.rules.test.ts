@@ -300,6 +300,8 @@ suite('Firestore Security Rules', () => {
       questionIds: ['demo-question-new'],
       questionPrompts: ['Qual ação ocorreu?'],
       questionPoints: [10],
+      questionTypes: ['open'],
+      questionOptions: [[]],
       createdAt: serverTimestamp(),
     })
     batch.set(doc(adminDb, 'activities', 'demo-activity-new', 'answerKeys', 'v1'), {
@@ -310,6 +312,21 @@ suite('Firestore Security Rules', () => {
     await assertSucceeds(batch.commit())
     await assertSucceeds(getDoc(doc(studentDb, 'activities', 'demo-activity-new', 'versions', 'v1')))
     await assertFails(getDoc(doc(studentDb, 'activities', 'demo-activity-new', 'answerKeys', 'v1')))
+    await assertFails(setDoc(doc(adminDb, 'activities', 'demo-activity-new', 'versions', 'v2'), {
+      moduleId: 'demo-module-new',
+      title: 'Versão com estrutura inconsistente',
+      description: 'Teste de segurança.',
+      context: 'Contexto fictício.',
+      published: true,
+      version: 2,
+      logs: [],
+      questionIds: ['demo-question-new-2'],
+      questionPrompts: ['Qual escolha?'],
+      questionPoints: [10],
+      questionTypes: ['single_choice'],
+      questionOptions: [],
+      createdAt: serverTimestamp(),
+    }))
     await assertFails(updateDoc(doc(adminDb, 'activities', 'demo-activity-new', 'versions', 'v1'), {
       title: 'Tentativa de alterar snapshot publicado.',
     }))

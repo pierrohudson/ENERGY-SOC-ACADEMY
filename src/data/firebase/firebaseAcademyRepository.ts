@@ -145,6 +145,28 @@ function mapVersion(
   const questionIds = stringList(data.questionIds, `${label}.questionIds`)
   const prompts = stringList(data.questionPrompts, `${label}.questionPrompts`)
   const points = numberList(data.questionPoints, `${label}.questionPoints`)
+  const questionTypes = data.questionTypes === undefined
+    ? questionIds.map(() => 'open')
+    : stringList(data.questionTypes, `${label}.questionTypes`)
+  const questionOptions = data.questionOptions === undefined
+    ? questionIds.map(() => [])
+    : (() => {
+      if (!Array.isArray(data.questionOptions) || data.questionOptions.some((options) => !Array.isArray(options))) {
+        throw new Error(`O campo ${label}.questionOptions deve ser uma lista de listas.`)
+      }
+      return data.questionOptions.map((options, index) => stringList(options, `${label}.questionOptions[${index}]`))
+    })()
+  if (
+    questionIds.length !== prompts.length
+    || prompts.length !== points.length
+    || questionIds.length !== questionTypes.length
+    || questionIds.length !== questionOptions.length
+  ) {
+    throw new Error(`A versão ${label} possui perguntas inconsistentes.`)
+  }
+  if (questionTypes.some((type) => type !== 'open' && type !== 'single_choice')) {
+    throw new Error(`A versão ${label} possui um tipo de pergunta inválido.`)
+  }
   if (questionIds.length !== prompts.length || prompts.length !== points.length) {
     throw new Error(`A versão ${label} possui perguntas inconsistentes.`)
   }
@@ -165,6 +187,8 @@ function mapVersion(
     prompt: prompts[index],
     points: points[index],
     criteria: answerKey?.criteria[id] ?? [],
+    type: questionTypes[index] as ActivityQuestion['type'],
+    options: questionOptions[index],
   }))
   return {
     version: numberField(data, 'version', label),
@@ -392,10 +416,24 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
       return evaluation
     }))
 
+    const profiles: Profile[] = this.role === 'admin'
+      ? (await getDocs(collection(firestore, 'profiles'))).docs.map((snapshot) => {
+        const value = record(snapshot.data(), `profiles/${snapshot.id}`)
+        const role = stringField(value, 'role', `profiles/${snapshot.id}`)
+        if (role !== 'admin' && role !== 'student') throw new Error(`O perfil ${snapshot.id} possui role inválido.`)
+        return {
+          id: snapshot.id,
+          displayName: stringField(value, 'displayName', `profiles/${snapshot.id}`),
+          role: role === 'admin' ? 'instructor' : 'student',
+          active: booleanField(value, 'active', `profiles/${snapshot.id}`),
+        } as Profile
+      })
+      : []
     return {
       schemaVersion: 1,
       modules,
       activities: visibleActivities,
+      profiles,
       submissions,
       evaluations: evaluations.filter((item): item is Evaluation => item !== null),
       events: [],
@@ -590,6 +628,8 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
       questionIds: input.questions.map((question) => question.id),
       questionPrompts: input.questions.map((question) => question.prompt.trim()),
       questionPoints: input.questions.map((question) => question.points),
+      questionTypes: input.questions.map((question) => question.type ?? 'open'),
+      questionOptions: input.questions.map((question) => question.options ?? []),
       createdAt: serverTimestamp(),
     })
     batch.set(keyRef, {
@@ -797,9 +837,21 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     }
     if (new Set(input.questions.map((question) => question.id)).size !== input.questions.length) {
       throw new Error('Os IDs das perguntas precisam ser únicos.')
+    }    if (input.questions.some((question) => question.criteria.some((criterion) => !criterion.trim()))) {
+      throw new Error('Remova critérios vazios das perguntas.')
     }
-    if (input.questions.some((question) => question.criteria.length === 0 || question.criteria.some((criterion) => !criterion.trim()))) {
-      throw new Error('Defina critérios privados para cada pergunta.')
+    if (input.questions.some((question) => {
+      const type = question.type ?? 'open'
+      if (type !== 'open' && type !== 'single_choice') return true
+      if (type === 'single_choice') {
+        const options = question.options ?? []
+        return options.length < 2 || options.length > 10
+          || new Set(options).size !== options.length
+          || options.some((option) => !option.trim())
+      }
+      return (question.options ?? []).length > 0
+    })) {
+      throw new Error('Perguntas de múltípla escolha precisam de 2 a 10 opções únicas; perguntas abertas não devem ter opções.')
     }
     if (input.questions.some((question) => !Number.isFinite(question.points) || question.points <= 0)) {
       throw new Error('A pontuação de cada pergunta deve ser maior que zero.')

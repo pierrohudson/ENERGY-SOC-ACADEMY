@@ -79,11 +79,13 @@ service cloud.firestore {
     function validActivityVersion(data) {
       return data.keys().hasAll([
           'moduleId', 'title', 'description', 'context', 'published',
-          'version', 'logs', 'questionPrompts', 'questionIds', 'questionPoints', 'createdAt'
+          'version', 'logs', 'questionPrompts', 'questionIds', 'questionPoints',
+          'questionTypes', 'questionOptions', 'createdAt'
         ])
         && data.keys().hasOnly([
           'moduleId', 'title', 'description', 'context', 'published',
-          'version', 'logs', 'questionPrompts', 'questionIds', 'questionPoints', 'createdAt'
+          'version', 'logs', 'questionPrompts', 'questionIds', 'questionPoints',
+          'questionTypes', 'questionOptions', 'createdAt'
         ])
         && data.moduleId is string
         && data.title is string
@@ -105,6 +107,16 @@ service cloud.firestore {
         && data.questionIds.size() == data.questionPrompts.size()
         && data.questionPoints is list
         && data.questionPoints.size() == data.questionIds.size()
+        && (
+          !data.keys().hasAny(['questionTypes', 'questionOptions'])
+          || (
+            data.keys().hasAll(['questionTypes', 'questionOptions'])
+            && data.questionTypes is list
+            && data.questionTypes.size() == data.questionIds.size()
+            && data.questionOptions is list
+            && data.questionOptions.size() == data.questionIds.size()
+          )
+        )
         && data.createdAt is timestamp;
     }
 

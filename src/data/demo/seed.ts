@@ -162,6 +162,7 @@ export function createDemoSeed(): AcademyState {
     activities: [demoActivity],
     submissions: [],
     evaluations: [],
+    profiles: [],
     events: [],
   }
 }

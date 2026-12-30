@@ -49,7 +49,7 @@ function activityInput(activity?: Activity, defaultModuleId = 'module-logs'): Ac
         context: '',
         published: false,
         logs: [],
-        questions: [{ id: newId('question'), prompt: '', points: 10, criteria: [] }],
+        questions: [{ id: newId('question'), prompt: '', points: 10, criteria: [], type: 'open', options: [] }],
       }
 }
 
@@ -329,7 +329,7 @@ export default function ActivityWorkspace({
                   className="button button-outline button-small"
                   onClick={() => setEditingActivity({
                     ...editingActivity,
-                    questions: [...editingActivity.questions, { id: newId('question'), prompt: '', points: 1, criteria: [] }],
+                    questions: [...editingActivity.questions, { id: newId('question'), prompt: '', points: 1, criteria: [], type: 'open', options: [] }],
                   })}
                   type="button"
                 ><Plus size={14} /> Adicionar pergunta</button>
@@ -499,7 +499,7 @@ export default function ActivityWorkspace({
             <p className="empty-state">Nenhuma tentativa aguardando correção.</p>
           ) : submittedSubmissions.map((submission) => (
             <div className="correction-row" key={submission.id}>
-              <div><strong>{submission.snapshot.title}</strong><span>{persistenceMode === 'firebase' ? `UID ${submission.studentId}` : 'Aluno demonstração'} · Tentativa {submission.attempt} · {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString('pt-BR') : ''}</span></div>
+              <div><strong>{submission.snapshot.title}</strong><span>{persistenceMode === 'firebase' ? (state.profiles.find((profile) => profile.id === submission.studentId)?.displayName ?? `UID ${submission.studentId}`) : 'Aluno demonstração'} · Tentativa {submission.attempt} · {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString('pt-BR') : ''}</span></div>
               <button className="button button-primary button-small" onClick={() => openSubmission(submission)}>Corrigir <ArrowRight size={14} /></button>
             </div>
           ))}
@@ -549,6 +549,18 @@ export default function ActivityWorkspace({
                           <span>{String(index + 1).padStart(2, '0')}</span><strong>{question.prompt}</strong><small>{question.points} {question.points === 1 ? 'ponto' : 'pontos'}</small>
                         </label>
                         {isEditable ? (
+                          question.type === 'single_choice' ? (
+                            <select
+                              id={`answer-${question.id}`}
+                              onChange={(event) => setAnswers({ ...answers, [question.id]: event.target.value })}
+                              value={answers[question.id] ?? ''}
+                            >
+                              <option value="">Selecione uma opção</option>
+                              {(question.options ?? []).map((option) => (
+                                <option key={option} value={option}>{option}</option>
+                              ))}
+                            </select>
+                          ) : (
                           <textarea
                             id={`answer-${question.id}`}
                             onChange={(event) => setAnswers({ ...answers, [question.id]: event.target.value })}
@@ -556,7 +568,8 @@ export default function ActivityWorkspace({
                             rows={3}
                             value={answers[question.id] ?? ''}
                           />
-                        ) : (
+                          )
+                                                ) : (
                           <div className="locked-answer" id={`answer-${question.id}`}>{activeStudentSubmission.answers[question.id] || 'Sem resposta.'}</div>
                         )}
                         {studentEvaluation && <div className="individual-feedback"><strong>Nota:</strong> {earned?.awardedPoints ?? 0} / {question.points} pontos{earned?.feedback ? <> · <strong>Feedback:</strong> {earned.feedback}</> : null}</div>}
@@ -586,7 +599,7 @@ export default function ActivityWorkspace({
             )}
             {!activeStudentSubmission && (
               <section className="panel start-activity-panel">
-                <p>Leia os logs, responda às perguntas discursivas e justifique suas conclusões com evidências.</p>
+                {studentActivity.logs.length > 0 ? <p>Leia os logs, responda às perguntas e justifique suas conclusões com evidências.</p> : <p>Responda às perguntas com base no contexto do exercício.</p>}
                 <button className="button button-primary" onClick={() => run(
                   () => actions.createDraft(studentActivity.id, activeActorId),
                   (next) => {
@@ -733,24 +746,48 @@ function QuestionEditor({
   onUpdate: (question: ActivityQuestion) => void
   onRemove: () => void
 }) {
+  const isChoice = question.type === 'single_choice'
   return (
     <div className="question-editor">
       <div className="question-editor-head"><span>Pergunta {index + 1}</span><button aria-label={`Remover pergunta ${index + 1}`} className="remove-text-button" onClick={onRemove} type="button">Remover</button></div>
-      <label className="form-field">Enunciado discursivo
+      <label className="form-field">Tipo de pergunta
+        <select
+          onChange={(event) => onUpdate({
+            ...question,
+            type: event.target.value === 'single_choice' ? 'single_choice' : 'open',
+            options: event.target.value === 'single_choice' ? (question.options ?? []) : [],
+          })}
+          value={question.type ?? 'open'}
+        >
+          <option value="open">Aberta (resposta livre)</option>
+          <option value="single_choice">Múltípla escolha</option>
+        </select>
+      </label>
+      <label className="form-field">{isChoice ? 'Enunciado' : 'Enunciado discursivo'}
         <textarea onChange={(event) => onUpdate({ ...question, prompt: event.target.value })} required rows={2} value={question.prompt} />
       </label>
-      <div className="question-editor-bottom">
-        <label className="form-field">Pontos
-          <input max={10} min={0.1} onChange={(event) => onUpdate({ ...question, points: Number(event.target.value) })} required step="0.1" type="number" value={question.points} />
-        </label>
-        <label className="form-field criteria-field">Critérios de avaliação <span>um critério por linha</span>
+      {isChoice ? (
+        <label className="form-field">Opções de resposta <span>uma opção por linha, de 2 a 10</span>
           <textarea
-            onChange={(event) => onUpdate({ ...question, criteria: event.target.value.split('\n').filter(Boolean) })}
-            rows={2}
-            value={question.criteria.join('\n')}
+            onChange={(event) => onUpdate({ ...question, options: event.target.value.split('\n').filter(Boolean) })}
+            rows={3}
+            value={(question.options ?? []).join('\n')}
           />
         </label>
-      </div>
+      ) : (
+        <div className="question-editor-bottom">
+          <label className="form-field">Pontos
+            <input max={10} min={0.1} onChange={(event) => onUpdate({ ...question, points: Number(event.target.value) })} required step="0.1" type="number" value={question.points} />
+          </label>
+          <label className="form-field criteria-field">Critérios de avaliação <span>um critério por linha, opcionais</span>
+            <textarea
+              onChange={(event) => onUpdate({ ...question, criteria: event.target.value.split('\n').filter(Boolean) })}
+              rows={2}
+              value={question.criteria.join('\n')}
+            />
+          </label>
+        </div>
+      )}
     </div>
   )
 }

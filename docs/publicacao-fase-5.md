@@ -26,6 +26,8 @@ Antes de qualquer publicação aprovada:
 3. Se a proteção de reviewers não estiver disponível, não trate o checkbox `publish` como revisão independente: mantenha-o `false` até que a publicação tenha aprovação explícita pelos responsáveis.
 4. Verifique que as quatro Actions Variables contêm valores do projeto Firebase de destino, não os placeholders de validação.
 
+A área **Alunos** do portal admin cria e edita perfis Firestore para UIDs Auth existentes; ela não provisiona contas Auth. Crie cada conta no Authentication primeiro e use seu UID exato ao cadastrar o perfil. Ativar/desativar o perfil controla o acesso pelas Rules sem remover tentativas ou avaliações.
+
 Pushes na branch Fase 4 ou Fase 5 só executam validação. Para publicar após autorização, um operador inicia manualmente **Actions → Firebase and Pages validation → Run workflow**, escolhe a branch Fase 5 e marca `publish`. Deixe `publish` desmarcado para uma execução de validação normal. A publicação requer as quatro variáveis, passa por todo o job `validate`, carrega `dist` como artefato Pages e então aguarda as regras do environment antes de executar `deploy-pages`. Em push, em `publish=false`, em outra branch ou após falha de validação, não há upload do artefato Pages nem job de deploy executável.
 
 ## 3. Perfil do administrador no Firestore
@@ -67,9 +69,10 @@ O host é autorizado sem protocolo, caminho ou barra final. O caminho da aplica�
 Use somente contas e dados inventados, sem logs de clientes. Crie manualmente no Firebase Auth uma conta admin compatível com a UID fixa acima e uma conta separada de aluno. Para o aluno, crie `profiles/{uid}` pelo Console com `displayName` string, `role: "student"`, `active: true` e `createdAt`/`updatedAt` timestamps.
 
 1. Abra `https://pierrohudson.github.io/ENERGY-SOC-ACADEMY/` e confirme que os arquivos da página, estilos, scripts e workers do Monaco carregam sem 404.
-2. Faça login como admin. Confirme nome/role, crie um módulo e uma atividade com logs inteiramente fictícios (use apenas IPs reservados para documentação, como `192.0.2.0/24`, e domínios `example.net`). Publique conteúdo de teste somente se houver autorização explícita para gravar dados remotos.
+2. Faça login como admin. Confirme nome/role, cadastre o perfil do aluno pelo UID da conta Auth já criada, crie um módulo e teste uma atividade teórica sem logs e outra prática com logs fictícios (use somente IPs reservados para documentação, como `192.0.2.0/24`, e domínios `example.net`). Publique conteúdo de teste somente se houver autorização explícita para gravar dados remotos.
 3. Faça login como aluno. Confirme que apenas conteúdo publicado fica visível, que o gabarito/critério privado não aparece e que submissões de outra conta não são acessíveis. Envie uma resposta fictícia e confirme que a sessão continua Firebase, sem fallback para demo.
 4. Volte ao admin, corrija manualmente a submissão e solicite revisão. Volte ao aluno e confirme feedback e histórico; confira que a tentativa original permanece preservada.
+   No admin, abra **Desempenho** ou **Alunos** e confira que a fila/histórico mostra o nome do perfil, versão original, respostas, notas individuais e feedback.
 5. Repita acessos com sessão encerrada e conta inativa para confirmar negação de acesso. Remova os dados/contas temporários somente conforme o procedimento aprovado pelo responsável; as Rules bloqueiam exclusões via cliente.
 
 Qualquer falha de autorização, gabarito visível, erro de asset ou comportamento Firebase inconsistente bloqueia a divulgação e deve ser resolvida antes de publicar para usuários. A validação de build em GitHub Actions não acessa Firebase remoto e não substitui esse roteiro.

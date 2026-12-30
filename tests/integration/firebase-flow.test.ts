@@ -32,6 +32,7 @@ const PROJECT_ID = 'demo-energy-soc-academy'
 describe('Firebase Auth + Firestore Emulator flow', () => {
   let environment: RulesTestEnvironment
   let admin: User | undefined
+  let managedStudentUid = ''
   let repository: FirebaseAcademyRepository
 
   beforeAll(async () => {
@@ -50,6 +51,7 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
       'demo-student@example.test',
       'demo-password-only-for-emulator',
     )).user
+    managedStudentUid = createdStudent.uid
     const sourceRules = await readFile(resolve(cwd(), 'firestore.rules'), 'utf8')
     environment = await initializeTestEnvironment({
       projectId: PROJECT_ID,
@@ -227,5 +229,86 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
     expect(state.activities).toEqual([])
     expect(state.submissions).toEqual([])
     expect(state.evaluations).toEqual([])
+  })
+
+  it('creates and edits existing student profiles and saves theoretical activities without logs', async () => {
+    const administrator = admin
+    if (!administrator || !managedStudentUid) throw new Error('As contas do Emulator não foram criadas.')
+    await signOut(getFirebaseClient().auth)
+    await environment.clearFirestore()
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await Promise.all([
+        setDoc(doc(context.firestore(), 'profiles', administrator.uid), {
+          displayName: 'Admin de teste',
+          role: 'admin',
+          active: true,
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(context.firestore(), 'modules', 'module-theory-emulator'), {
+          title: 'Módulo teórico de teste',
+          description: 'Conteúdo fictício para o Emulator.',
+          position: 0,
+          published: true,
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+      ])
+    })
+    await signInWithEmailPassword('demo-admin@example.test', 'demo-admin-password-only-for-emulator')
+    const adminRepository = new FirebaseAcademyRepository(administrator.uid, 'admin')
+
+    let state = await adminRepository.saveStudentProfile({
+      uid: managedStudentUid,
+      displayName: 'Aluna de teste',
+      active: false,
+    })
+    expect(state.profiles).toContainEqual({
+      id: managedStudentUid,
+      displayName: 'Aluna de teste',
+      role: 'student',
+      active: false,
+    })
+    await assertFails(getDocs(collection(
+      environment.authenticatedContext(managedStudentUid).firestore(),
+      'students', managedStudentUid, 'submissions',
+    )))
+
+    state = await adminRepository.saveStudentProfile({
+      uid: managedStudentUid,
+      displayName: 'Aluna atualizada',
+      active: true,
+    })
+    expect(state.profiles).toContainEqual({
+      id: managedStudentUid,
+      displayName: 'Aluna atualizada',
+      role: 'student',
+      active: true,
+    })
+
+    state = await adminRepository.saveActivity({
+      moduleId: 'module-theory-emulator',
+      title: 'Atividade teórica fictícia',
+      description: 'Sem evidências anexas.',
+      context: 'Interprete os conceitos do cenário de treinamento.',
+      published: true,
+      logs: [],
+      questions: [
+        { id: 'question-concept', prompt: 'Explique o conceito observado.', points: 6, criteria: [], type: 'open', options: [] },
+        {
+          id: 'question-action',
+          prompt: 'Qual seria a próxima ação?',
+          points: 4,
+          criteria: ['Justifica a ação com o contexto.'],
+          type: 'single_choice',
+          options: ['Preservar evidências', 'Apagar os registros'],
+        },
+      ],
+    }, administrator.uid)
+    expect(state.activities).toHaveLength(1)
+    expect(state.activities[0].logs).toEqual([])
+    expect(state.activities[0].questions).toHaveLength(2)
+    expect(state.activities[0].questions[0].criteria).toEqual([])
+    expect(state.activities[0].questions[1].type).toBe('single_choice')
+    expect(state.activities[0].questions[1].options).toEqual(['Preservar evidências', 'Apagar os registros'])
   })
 })

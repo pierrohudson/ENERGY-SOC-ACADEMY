@@ -75,6 +75,29 @@ describe('local demonstration repository', () => {
     expect(stored.submissions[0].snapshot.logs[0].rawContent).toBe(originalRaw)
   })
 
+  it('saves theoretical activities with no logs and optional criteria in the original snapshot', () => {
+    const moduleId = loadAcademyState().modules[0].id
+    const saved = saveActivity({
+      moduleId,
+      title: 'Atividade teórica fictícia',
+      description: '',
+      context: 'Contexto sem logs.',
+      published: true,
+      logs: [],
+      questions: [
+        { id: 'concept', prompt: 'Explique o conceito.', points: 6, criteria: [] },
+        { id: 'action', prompt: 'Indique a ação adequada.', points: 4, criteria: ['Justifica com o contexto.'] },
+      ],
+    }, INSTRUCTOR)
+
+    const activity = saved.activities.find((item) => item.title === 'Atividade teórica fictícia')
+    expect(activity?.logs).toEqual([])
+    expect(activity?.questions[0].criteria).toEqual([])
+    const submission = createDraft(activity!.id, STUDENT).submissions[0]
+    expect(submission.snapshot.logs).toEqual([])
+    expect(submission.snapshot.questions.map((question) => question.id)).toEqual(['concept', 'action'])
+  })
+
   it('makes sent answers and manual evaluations immutable and persists the reviewed attempt', () => {
     const activity = loadAcademyState().activities[0]
     const draft = createDraft(activity.id, STUDENT).submissions[0]

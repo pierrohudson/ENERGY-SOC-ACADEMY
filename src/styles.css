@@ -439,7 +439,8 @@ h1, h2, h3, p { margin-top: 0; }
 .student-question-label > span { color: var(--accent-deep); font-family: Consolas, monospace; font-size: 9px; }
 .student-question-label strong { flex: 1; font-size: 10px; line-height: 1.55; }
 .student-question-label small { color: var(--muted); font-size: 8px; white-space: nowrap; }
-.student-question textarea { display: block; width: 100%; min-height: 72px; margin-top: 9px; padding: 9px; border: 1px solid var(--border); border-radius: 6px; outline: 0; color: var(--text); background: var(--surface); font: 10px/1.55 'Segoe UI', sans-serif; }
+.student-question textarea, .student-question select { display: block; width: 100%; min-height: 42px; margin-top: 9px; padding: 9px; border: 1px solid var(--border); border-radius: 6px; outline: 0; color: var(--text); background: var(--surface); font: 10px/1.55 'Segoe UI', sans-serif; }
+.student-question textarea { min-height: 72px; }
 .locked-answer { margin-bottom: 0; }
 .individual-feedback { margin-top: 7px; color: #28785f; font-size: 9px; line-height: 1.5; }
 .grade-feedback { display: flex; align-items: flex-start; gap: 13px; margin-top: 12px; padding: 12px; border: 1px solid #cce4d9; border-radius: 7px; background: #f2faf6; }
@@ -467,6 +468,25 @@ h1, h2, h3, p { margin-top: 0; }
 .attempt-row small { color: var(--muted); font-size: 7px; }
 .attempt-grade { color: var(--accent-deep); font-size: 8px; text-align: right; }
 .revision-button { margin-top: 8px; }
+.student-admin-row { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-top: 1px solid var(--border); }
+.student-admin-select { display: flex; min-width: 0; flex: 1; align-items: center; gap: 10px; padding: 3px; border: 0; color: var(--text); background: transparent; text-align: left; cursor: pointer; }
+.student-admin-select > span:nth-child(2) { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.student-admin-select strong, .performance-row strong { color: var(--text-strong); font-size: 10px; }
+.student-admin-select small, .performance-row small { color: var(--muted); font-size: 8px; }
+.performance-row { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 5px; border: 0; border-top: 1px solid var(--border); color: var(--accent-deep); background: transparent; text-align: left; cursor: pointer; }
+.performance-row:hover, .student-admin-select:hover { background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
+.performance-row > span:first-child { display: flex; flex-direction: column; gap: 4px; }
+.performance-main { flex-direction: row !important; align-items: center; gap: 10px; }
+.performance-main > span { display: grid; gap: 4px; }
+.attempt-snapshot { margin-bottom: 13px; padding: 16px; }
+.attempt-snapshot h2 { margin: 8px 0; color: var(--text-strong); font-size: 16px; }
+.attempt-snapshot > p { color: var(--text); font-size: 10px; line-height: 1.65; white-space: pre-wrap; }
+.snapshot-log-review { margin-top: 13px; }
+.snapshot-log-review > .eyebrow { margin-bottom: 7px; }
+.submission-answer-row { padding: 13px 0; border-top: 1px solid var(--border); }
+.submission-answer-row .student-answer { margin-bottom: 8px; }
+.submission-answer-row .individual-feedback { margin: 0; }
+.firebase-data-panel > .grade-feedback { margin-top: 13px; }
 
 @media (max-width: 1100px) {
   .lab-page { padding: 25px 24px; }
@@ -505,5 +525,8 @@ h1, h2, h3, p { margin-top: 0; }
   .student-actions { align-items: stretch; flex-direction: column; }
   .student-actions .button { width: 100%; }
   .start-activity-panel { align-items: flex-start; flex-direction: column; }
+  .student-admin-row { align-items: flex-start; }
+  .student-admin-select { flex-wrap: wrap; }
+  .performance-row { align-items: flex-start; }
   .error-message, .success-message { width: calc(100% - 30px); }
 }

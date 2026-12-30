@@ -80,7 +80,8 @@ export function loadAcademyState(): AcademyState {
   ) {
     throw new Error('Versão ou formato dos dados locais incompatível. Os dados não foram sobrescritos.')
   }
-  return state as AcademyState
+  const parsed = state as AcademyState
+  return { ...parsed, profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [] }
 }
 
 function updateState(updater: (state: AcademyState) => AcademyState): AcademyState {
@@ -110,8 +111,21 @@ function validateActivity(input: ActivityInput, state: AcademyState): void {
   if (input.questions.length === 0 || input.questions.some((question) => !question.prompt.trim())) {
     throw new Error('Adicione ao menos uma pergunta discursiva.')
   }
-  if (input.questions.some((question) => question.criteria.length === 0)) {
-    throw new Error('Defina ao menos um critério de avaliação para cada pergunta.')
+  if (input.questions.some((question) => question.criteria.some((criterion) => !criterion.trim()))) {
+    throw new Error('Remova critérios vazios das perguntas.')
+  }
+  if (input.questions.some((question) => {
+    const type = question.type ?? 'open'
+    if (type !== 'open' && type !== 'single_choice') return true
+    if (type === 'single_choice') {
+      const options = question.options ?? []
+      return options.length < 2 || options.length > 10
+        || new Set(options).size !== options.length
+        || options.some((option) => !option.trim())
+    }
+    return (question.options ?? []).length > 0
+  })) {
+    throw new Error('Perguntas de múltípla escolha precisam de 2 a 10 opções únicas; perguntas abertas não devem ter opções.')
   }
   const totalPoints = input.questions.reduce((sum, question) => sum + question.points, 0)
   if (input.questions.some((question) => question.points <= 0 || !Number.isFinite(question.points))) {
