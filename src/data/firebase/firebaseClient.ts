@@ -31,7 +31,12 @@ export async function uploadModuleResourceFile(moduleId: string, file: File | Bl
   const fileName = file instanceof File ? file.name : 'arquivo'
   const path = `modules/${folder}/resources/${crypto.randomUUID()}-${sanitizeStorageFileName(fileName)}`
   const fileRef = ref(storage, path)
-  await uploadBytes(fileRef, file, { contentType: file.type || undefined })
+  try {
+    await uploadBytes(fileRef, file, { contentType: file.type || undefined })
+  } catch (error) {
+    console.error('UPLOAD_DEBUG storage', JSON.stringify({ bucket: storage.app.options.storageBucket, host: (storage as unknown as { _host?: string })._host, path, error: String(error) }))
+    throw error
+  }
   return getDownloadURL(fileRef)
 }
 
