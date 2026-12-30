@@ -54,9 +54,11 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
     )).user
     managedStudentUid = createdStudent.uid
     const sourceRules = await readFile(resolve(cwd(), 'firestore.rules'), 'utf8')
+    const sourceStorageRules = await readFile(resolve(cwd(), 'storage.rules'), 'utf8')
     environment = await initializeTestEnvironment({
       projectId: PROJECT_ID,
       firestore: { rules: sourceRules.split(REAL_ADMIN_UID).join(createdAdmin.uid) },
+      storage: { rules: sourceStorageRules.split(REAL_ADMIN_UID).join(createdAdmin.uid) },
     })
     repository = new FirebaseAcademyRepository(createdStudent.uid, 'student')
 
