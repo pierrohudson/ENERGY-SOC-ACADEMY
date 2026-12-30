@@ -75,6 +75,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
   const [resourceKind, setResourceKind] = useState<'auto' | ModuleResource['kind']>('auto')
   const [resourceDescription, setResourceDescription] = useState('')
   const [uploadingResource, setUploadingResource] = useState(false)
+  const [resourceFeedback, setResourceFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
   const resourceFileInputRef = useRef<HTMLInputElement>(null)
   const [showArchivedModules, setShowArchivedModules] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -221,10 +222,15 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
     setResourceUrl('')
     setResourceKind('auto')
     setResourceDescription('')
+    setResourceFeedback(null)
     if (resourceFileInputRef.current) resourceFileInputRef.current.value = ''
   }
 
   function addModuleResource() {
+    if (!resourceUrl.trim()) {
+      setResourceFeedback({ kind: 'error', message: 'Informe a URL do recurso para adicioná-lo por URL, ou escolha um arquivo para envio automático.' })
+      return
+    }
     const kind = resourceKind === 'auto' ? detectResourceKind(resourceUrl) : resourceKind
     const draft: ModuleResource = {
       id: `resource-${crypto.randomUUID()}`,
@@ -234,14 +240,14 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
       ...(resourceDescription.trim() ? { description: resourceDescription } : {}),
     }
     try {
-      setModuleResources(validateModuleResources([...moduleResources, draft]))
+      setModuleResources((current) => validateModuleResources([...current, draft]))
       setResourceTitle('')
       setResourceUrl('')
       setResourceKind('auto')
       setResourceDescription('')
-      setError(null)
+      setResourceFeedback({ kind: 'success', message: 'Recurso adicionado à lista. Salve o módulo para publicar.' })
     } catch (resourceError) {
-      setError(resourceError instanceof Error ? resourceError.message : 'Recurso inválido.')
+      setResourceFeedback({ kind: 'error', message: resourceError instanceof Error ? resourceError.message : 'Recurso inválido.' })
     }
   }
 
@@ -250,7 +256,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
     event.target.value = ''
     if (!file) return
     setUploadingResource(true)
-    setError(null)
+    setResourceFeedback(null)
     try {
       validateResourceFile(file)
       const url = await uploadModuleResourceFile(moduleId, file)
@@ -261,11 +267,16 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
         url,
         ...(resourceDescription.trim() ? { description: resourceDescription } : {}),
       }
-      setModuleResources(validateModuleResources([...moduleResources, draft]))
+      setModuleResources((current) => validateModuleResources([...current, draft]))
       setResourceTitle('')
       setResourceDescription('')
+      setResourceFeedback({ kind: 'success', message: `Arquivo “${file.name}” enviado e adicionado à lista. Salve o módulo para publicar.` })
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : 'Não foi possível enviar o arquivo.')
+      const message = uploadError instanceof Error ? uploadError.message : 'Não foi possível enviar o arquivo.'
+      const storageHint = /storage|bucket|not-found|permission|unauthenticated/i.test(message)
+        ? ' Verifique se o Firebase Storage foi inicializado e se as regras de Storage foram publicadas.'
+        : ''
+      setResourceFeedback({ kind: 'error', message: `${message}${storageHint}` })
     } finally {
       setUploadingResource(false)
     }
@@ -491,6 +502,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
               <div className="form-actions"><span className="local-hint">Módulos arquivados não são excluídos; tentativas existentes preservam seus snapshots.</span><button className="button button-primary" disabled={busy} type="submit">{moduleId ? 'Salvar módulo' : 'Criar módulo'}</button></div>
               <div className="module-resources-editor">
                 <div className="panel-heading"><div><div className="eyebrow">CONTEÚDO DO MÓDULO</div><h3>Arquivos, vídeos e links</h3></div></div>
+                {resourceFeedback && <div className={resourceFeedback.kind === 'success' ? 'success-message' : 'error-message'} role={resourceFeedback.kind === 'error' ? 'alert' : 'status'}>{resourceFeedback.message}</div>}
                 {moduleResources.length > 0 && <ul className="resource-draft-list">
                   {moduleResources.map((resource) => (
                     <li key={resource.id}>
@@ -529,7 +541,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
                     <input maxLength={500} onChange={(event) => setResourceDescription(event.target.value)} value={resourceDescription} />
                   </label>
                 </div>
-                <div className="form-actions"><span className="local-hint">Vídeos do YouTube/Vimeo e links do Google Drive (PDF, vídeo, documento) abrem dentro da plataforma; os demais links abrem em nova aba. Arquivos enviados vão para o Firebase Storage (máx. 20 MB).</span><button className="button button-outline" disabled={uploadingResource} onClick={addModuleResource} type="button"><Plus size={15} /> {uploadingResource ? 'Enviando arquivo…' : 'Adicionar recurso'}</button></div>
+                <div className="form-actions"><span className="local-hint">Ao escolher um arquivo, ele é enviado e adicionado automaticamente — não é preciso URL nem clicar em “Adicionar por URL”. Para links, informe a URL e clique em “Adicionar por URL”. Vídeos do YouTube/Vimeo e links do Google Drive (PDF, vídeo, documento) abrem dentro da plataforma; os demais links abrem em nova aba. Arquivos enviados vão para o Firebase Storage (máx. 20 MB).</span><button className="button button-outline" disabled={uploadingResource || !resourceUrl.trim()} onClick={addModuleResource} type="button"><Plus size={15} /> {uploadingResource ? 'Enviando arquivo…' : 'Adicionar por URL'}</button></div>
               </div>
             </form>}
             {session.profile.role === 'admin' && <button className="text-button" onClick={() => setShowArchivedModules((value) => !value)}>{showArchivedModules ? 'Ocultar arquivados' : 'Ver arquivados'}</button>}
