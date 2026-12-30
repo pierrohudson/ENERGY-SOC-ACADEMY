@@ -25,18 +25,13 @@ export function getStudentAuth(): Auth {
   return auth
 }
 
-export async function uploadModuleResourceFile(moduleId: string, file: File | Blob): Promise<string> {
-  const { storage } = getFirebaseClient()
+export async function uploadModuleResourceFile(moduleId: string, file: File | Blob, storageOverride?: FirebaseStorage): Promise<string> {
+  const storage = storageOverride ?? getFirebaseClient().storage
   const folder = moduleId.trim() ? moduleId : 'rascunho'
   const fileName = file instanceof File ? file.name : 'arquivo'
   const path = `modules/${folder}/resources/${crypto.randomUUID()}-${sanitizeStorageFileName(fileName)}`
   const fileRef = ref(storage, path)
-  try {
-    await uploadBytes(fileRef, file, { contentType: file.type || undefined })
-  } catch (error) {
-    console.error('UPLOAD_DEBUG storage', JSON.stringify({ bucket: storage.app.options.storageBucket, host: (storage as unknown as { _host?: string })._host, path, error: String(error) }))
-    throw error
-  }
+  await uploadBytes(fileRef, file, { contentType: file.type || undefined })
   return getDownloadURL(fileRef)
 }
 

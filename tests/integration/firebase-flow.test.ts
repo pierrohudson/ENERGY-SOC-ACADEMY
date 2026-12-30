@@ -295,10 +295,7 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
       })
     })
     await signInWithEmailPassword('demo-admin@example.test', 'demo-admin-password-only-for-emulator')
-    const { ref, uploadBytes } = await import('firebase/storage')
-    const directStorage = getFirebaseClient().storage
-    await uploadBytes(ref(directStorage, 'modules/module-upload-emulator/resources/direto.bin'), new Uint8Array([1, 2, 3]), { contentType: 'application/octet-stream' })
-    const url = await uploadModuleResourceFile('module-upload-emulator', new Blob(['conteudo ficticio'], { type: 'application/pdf' }))
+    const url = await uploadModuleResourceFile('module-upload-emulator', new Blob(['conteudo ficticio'], { type: 'application/pdf' }), environment.authenticatedContext(administrator.uid).storage())
     expect(url).toContain('module-upload-emulator')
     const adminRepository = new FirebaseAcademyRepository(administrator.uid, 'admin')
     const saved = await adminRepository.saveModule({
