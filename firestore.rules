@@ -55,7 +55,7 @@ service cloud.firestore {
     function validResources(resources) {
       return resources is list
         && resources.size() <= 20
-        && resources.all(x, validModuleResource(x));
+        && resources.map(x, validModuleResource(x)).all(x, x == true);
     }
 
     function validModule(data) {
