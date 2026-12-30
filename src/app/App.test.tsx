@@ -100,7 +100,7 @@ describe('Academy local learning flow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar log' }))
     fireEvent.change(screen.getByLabelText('Conteúdo original de novo-log.txt'), { target: { value: 'alert=blocked\nip=192.0.2.22' } })
     fireEvent.change(screen.getByLabelText('Enunciado discursivo'), { target: { value: 'Interprete o evento com evidências.' } })
-    fireEvent.change(screen.getByLabelText('Critérios de avaliação um critério por linha'), {
+    fireEvent.change(screen.getByLabelText(/Critérios de avaliação/), {
       target: { value: 'Identifica o bloqueio\nNão confirma comprometimento sem evidências' },
     })
     fireEvent.change(screen.getByLabelText('Disponibilidade'), { target: { value: 'published' } })
