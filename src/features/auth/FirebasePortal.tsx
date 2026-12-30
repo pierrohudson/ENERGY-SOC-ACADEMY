@@ -253,14 +253,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
         resources: moduleResources,
       })
       setAcademy(state)
-      setModuleId('')
-      setModuleTitle('')
-      setModuleDescription('')
-      setModuleResources([])
-      setResourceTitle('')
-      setResourceUrl('')
-      setResourceKind('auto')
-      setResourceDescription('')
+      resetModuleForm()
       setModulePosition(String(state.modules.reduce((max, item) => Math.max(max, item.position), -1) + 1))
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Não foi possível salvar o módulo.')
@@ -441,15 +434,8 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
             {session.profile.role === 'admin' && <form className="panel firebase-module-form" onSubmit={(event) => void saveModule(event)}>
               <div className="panel-heading"><div><div className="eyebrow">ADMINISTRAÇÃO</div><h2>{moduleId ? 'Editar módulo' : 'Novo módulo'}</h2></div>
                 {moduleId && <button className="text-button" onClick={() => {
-                  setModuleId('')
-                  setModuleTitle('')
-                  setModuleDescription('')
+                  resetModuleForm()
                   setModulePublished(true)
-                  setModuleResources([])
-                  setResourceTitle('')
-                  setResourceUrl('')
-                  setResourceKind('auto')
-                  setResourceDescription('')
                 }} type="button">Cancelar edição</button>}
               </div>
               <div className="form-grid">
