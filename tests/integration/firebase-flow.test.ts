@@ -295,7 +295,13 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
       })
     })
     await signInWithEmailPassword('demo-admin@example.test', 'demo-admin-password-only-for-emulator')
-    const url = await uploadModuleResourceFile('module-upload-emulator', new File(['conteudo ficticio'], 'manual-ficticio.pdf', { type: 'application/pdf' }))
+    let url: string
+    try {
+      url = await uploadModuleResourceFile('module-upload-emulator', new File(['conteudo ficticio'], 'manual-ficticio.pdf', { type: 'application/pdf' }))
+    } catch (error) {
+      console.error('UPLOAD_DEBUG', JSON.stringify(error, Object.getOwnPropertyNames(error).concat(['serverResponse', 'customData']), 2))
+      throw error
+    }
     expect(url).toContain('module-upload-emulator')
     const adminRepository = new FirebaseAcademyRepository(administrator.uid, 'admin')
     const saved = await adminRepository.saveModule({
