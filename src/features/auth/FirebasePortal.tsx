@@ -16,7 +16,6 @@ import {
   ShieldCheck,
   Sun,
   Trash2,
-  Upload,
   UserRound,
   X,
 } from 'lucide-react'

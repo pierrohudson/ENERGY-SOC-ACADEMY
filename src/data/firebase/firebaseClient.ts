@@ -1,14 +1,14 @@
 import { getApps, initializeApp, type FirebaseApp } from 'firebase/app'
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signOut, type Auth } from 'firebase/auth'
 import { connectFirestoreEmulator, doc, getDoc, getFirestore, serverTimestamp, setDoc, type Firestore } from 'firebase/firestore'
-import { connectStorageEmulator, getDownloadURL, getStorage, ref, uploadBytes, type Storage } from 'firebase/storage'
-import { sanitizeStorageFileName } from '../lib/moduleResources'
+import { connectStorageEmulator, getDownloadURL, getStorage, ref, uploadBytes, type FirebaseStorage } from 'firebase/storage'
+import { sanitizeStorageFileName } from '../../lib/moduleResources'
 
 export interface FirebaseClient {
   app: FirebaseApp
   auth: Auth
   firestore: Firestore
-  storage: Storage
+  storage: FirebaseStorage
 }
 
 const STUDENT_AUTH_APP_NAME = 'energy-soc-academy-student-provisioning'
