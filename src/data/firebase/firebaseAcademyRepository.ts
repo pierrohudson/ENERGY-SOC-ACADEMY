@@ -154,7 +154,8 @@ function mapVersion(
       if (typeof data.questionOptions !== 'object' || data.questionOptions === null || Array.isArray(data.questionOptions)) {
         throw new Error(`O campo ${label}.questionOptions deve ser um mapa por ID de pergunta.`)
       }
-      return questionIds.map((id) => stringList(data.questionOptions[id] ?? [], `${label}.questionOptions.${id}`))
+      const optionsById = data.questionOptions as Record<string, unknown>
+      return questionIds.map((id) => stringList(optionsById[id] ?? [], `${label}.questionOptions.${id}`))
     })()
   if (
     questionIds.length !== prompts.length
