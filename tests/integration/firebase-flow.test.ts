@@ -296,6 +296,11 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
     })
     const { ref, uploadBytes } = await import('firebase/storage')
     const ctxStorage = environment.authenticatedContext(administrator.uid).storage()
+    console.error('STORAGE_ENV_DEBUG', JSON.stringify({
+      FIREBASE_STORAGE_EMULATOR_HOST: process.env.FIREBASE_STORAGE_EMULATOR_HOST,
+      VITE_FIREBASE_STORAGE_EMULATOR_HOST: process.env.VITE_FIREBASE_STORAGE_EMULATOR_HOST,
+      uid: administrator.uid,
+    }))
     try {
       await uploadBytes(ref(ctxStorage, 'modules/module-upload-emulator/resources/direto.bin'), new Uint8Array([1, 2, 3]), { contentType: 'video/mp4' })
     } catch (error) {
