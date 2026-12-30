@@ -312,4 +312,129 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
     expect(state.activities[0].questions[1].type).toBe('single_choice')
     expect(state.activities[0].questions[1].options).toEqual(['Preservar evidências', 'Apagar os registros'])
   })
+
+  it('keeps submissions and evaluations isolated when two students answer the same activity', async () => {
+    const administrator = admin
+    if (!administrator) throw new Error('A conta admin do Emulator não foi criada.')
+    await signOut(getFirebaseClient().auth)
+    await environment.clearFirestore()
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await Promise.all([
+        setDoc(doc(context.firestore(), 'profiles', administrator.uid), {
+          displayName: 'Admin de isolamento',
+          role: 'admin',
+          active: true,
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(context.firestore(), 'modules', 'module-isolation-emulator'), {
+          title: 'Módulo de isolamento',
+          description: 'Conteúdo fictício para o Emulator.',
+          position: 0,
+          published: true,
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(context.firestore(), 'activities', 'activity-isolation-emulator'), {
+          moduleId: 'module-isolation-emulator',
+          title: 'Atividade de isolamento fictícia',
+          description: 'Atividade exclusiva do Emulator.',
+          published: true,
+          currentVersion: 'v1',
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(context.firestore(), 'activities', 'activity-isolation-emulator', 'versions', 'v1'), {
+          moduleId: 'module-isolation-emulator',
+          title: 'Atividade de isolamento fictícia',
+          description: 'Snapshot publicado no Emulator.',
+          context: 'Contexto inventado para teste de isolamento.',
+          published: true,
+          version: 1,
+          logs: [],
+          questionIds: ['question-isolation'],
+          questionPrompts: ['Qual é a conclusão do cenário?'],
+          questionPoints: [10],
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(context.firestore(), 'activities', 'activity-isolation-emulator', 'answerKeys', 'v1'), {
+          criteria: { 'question-isolation': ['Justifica a conclusão com evidências.'] },
+          points: { 'question-isolation': 10 },
+          totalPoints: 10,
+        }),
+      ])
+    })
+
+    const firstStudent = (await createUserWithEmailAndPassword(
+      getFirebaseClient().auth,
+      'demo-student-a@example.test',
+      'demo-password-only-for-emulator',
+    )).user
+    await signOut(getFirebaseClient().auth)
+    const secondStudent = (await createUserWithEmailAndPassword(
+      getFirebaseClient().auth,
+      'demo-student-b@example.test',
+      'demo-password-only-for-emulator',
+    )).user
+    await signOut(getFirebaseClient().auth)
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await Promise.all([
+        setDoc(doc(context.firestore(), 'profiles', firstStudent.uid), {
+          displayName: 'Aluno A de isolamento',
+          role: 'student',
+          active: true,
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+        setDoc(doc(context.firestore(), 'profiles', secondStudent.uid), {
+          displayName: 'Aluno B de isolamento',
+          role: 'student',
+          active: true,
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        }),
+      ])
+    })
+
+    const submitAs = async (uid: string, email: string, answer: string) => {
+      await signInWithEmailPassword(email, 'demo-password-only-for-emulator')
+      const studentRepository = new FirebaseAcademyRepository(uid, 'student')
+      const state = await studentRepository.createDraft('activity-isolation-emulator', uid)
+      const draft = state.submissions.find((item) => item.studentId === uid && item.status === 'draft')
+      if (!draft) throw new Error('O rascunho do aluno não foi criado.')
+      return studentRepository.saveDraftAnswers(draft.id, { 'question-isolation': answer }, uid, true)
+    }
+
+    const firstState = await submitAs(firstStudent.uid, 'demo-student-a@example.test', 'Resposta do aluno A.')
+    const firstSubmission = firstState.submissions.find((item) => item.studentId === firstStudent.uid)
+    expect(firstSubmission?.status).toBe('submitted')
+    expect(firstSubmission?.answers['question-isolation']).toBe('Resposta do aluno A.')
+
+    const secondState = await submitAs(secondStudent.uid, 'demo-student-b@example.test', 'Resposta do aluno B.')
+    const secondSubmission = secondState.submissions.find((item) => item.studentId === secondStudent.uid)
+    expect(secondSubmission?.status).toBe('submitted')
+    expect(secondSubmission?.answers['question-isolation']).toBe('Resposta do aluno B.')
+    expect(secondSubmission?.id).not.toBe(firstSubmission?.id)
+
+    await signInWithEmailPassword('demo-admin@example.test', 'demo-admin-password-only-for-emulator')
+    const adminRepository = new FirebaseAcademyRepository(administrator.uid, 'admin')
+    const loaded = await adminRepository.load()
+    const loadedFirst = loaded.submissions.find((item) => item.studentId === firstStudent.uid)
+    const loadedSecond = loaded.submissions.find((item) => item.studentId === secondStudent.uid)
+    expect(loadedFirst?.answers['question-isolation']).toBe('Resposta do aluno A.')
+    expect(loadedSecond?.answers['question-isolation']).toBe('Resposta do aluno B.')
+    expect(loaded.evaluations).toEqual([])
+
+    const evaluated = await adminRepository.evaluateSubmission(
+      loadedFirst!.id,
+      administrator.uid,
+      [{ questionId: 'question-isolation', awardedPoints: 9, feedback: 'Comentário do aluno A.' }],
+      'Feedback do aluno A.',
+    )
+    const firstEvaluation = evaluated.evaluations.find((item) => item.submissionId === loadedFirst!.id)
+    expect(firstEvaluation?.score).toBe(9)
+    expect(firstEvaluation?.answers[0].feedback).toBe('Comentário do aluno A.')
+    expect(evaluated.evaluations.some((item) => item.submissionId === loadedSecond!.id)).toBe(false)
+    expect(evaluated.submissions.find((item) => item.id === loadedSecond!.id)?.status).toBe('submitted')
+    expect(evaluated.submissions.find((item) => item.id === loadedSecond!.id)?.answers['question-isolation'])
+      .toBe('Resposta do aluno B.')
+  })
 })

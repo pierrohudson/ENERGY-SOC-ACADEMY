@@ -93,12 +93,15 @@ export interface FirestoreAnswerEvaluationDocument {
   evaluatedAt: Timestamp
 }
 
-export function submissionDocumentId(activityId: string, attemptNumber: number): string {
+export function submissionDocumentId(studentId: string, activityId: string, attemptNumber: number): string {
+  if (!/^[A-Za-z0-9-]+$/.test(studentId)) {
+    throw new Error('O ID do aluno deve conter somente letras, números e hífens.')
+  }
   if (!/^[A-Za-z0-9-]+$/.test(activityId)) {
     throw new Error('O ID da atividade deve conter somente letras, números e hífens.')
   }
   if (!Number.isSafeInteger(attemptNumber) || attemptNumber < 1 || attemptNumber > 999999) {
     throw new Error('O número da tentativa deve ser um inteiro entre 1 e 999999.')
   }
-  return `${activityId}__${attemptNumber}`
+  return `${studentId}__${activityId}__${attemptNumber}`
 }

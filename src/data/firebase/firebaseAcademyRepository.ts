@@ -668,7 +668,7 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     if (previous.length > 0) throw new Error('Uma nova tentativa exige revisão solicitada pelo instrutor.')
     const { firestore } = getFirebaseClient()
     const versionId = `v${activity.version}`
-    const submissionRef = doc(firestore, 'students', studentId, 'submissions', submissionDocumentId(activityId, 1))
+    const submissionRef = doc(firestore, 'students', studentId, 'submissions', submissionDocumentId(studentId, activityId, 1))
     await setDoc(submissionRef, {
       studentId,
       activityId,
@@ -705,7 +705,7 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     if (attempt > 999999) throw new Error('O limite de tentativas desta atividade foi atingido.')
     const { firestore } = getFirebaseClient()
     await setDoc(
-      doc(firestore, 'students', studentId, 'submissions', submissionDocumentId(original.activityId, attempt)),
+      doc(firestore, 'students', studentId, 'submissions', submissionDocumentId(studentId, original.activityId, attempt)),
       {
         studentId,
         activityId: original.activityId,
