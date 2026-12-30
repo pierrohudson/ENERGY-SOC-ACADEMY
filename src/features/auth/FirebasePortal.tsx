@@ -575,7 +575,7 @@ function resourceKindLabel(kind: ModuleResource['kind']): string {
 
 function ModuleResourceViewer({ resource }: { resource: ModuleResource }) {
   const resolvedUrl = resolveResourceUrl(resource.url)
-  const embedUrl = resourceEmbedUrl(resolvedUrl)
+  const embedUrl = resourceEmbedUrl({ ...resource, url: resolvedUrl })
   const directVideo = resource.kind === 'video' && isDirectVideoUrl(resolvedUrl)
   const previewable = resource.kind === 'file' && isPreviewableFile(resolvedUrl)
   const isPdf = previewable && /\.pdf$/i.test(resolvedUrl.split(/[?#]/)[0] ?? '')
