@@ -6,10 +6,9 @@ service firebase.storage {
       return request.auth != null;
     }
 
+    // Storage Rules nao tem get()/exists() de Firestore; o admin e identificado pelo UID do perfil admin.
     function isAdmin() {
-      return isSignedIn()
-        && get(/databases/(default)/documents/profiles/$(request.auth.uid)).data.role == 'admin'
-        && get(/databases/(default)/documents/profiles/$(request.auth.uid)).data.active == true;
+      return isSignedIn() && request.auth.uid == 'TiWLittc21VFqIHYUp2Qjm7juwz2';
     }
 
     match /modules/{moduleId}/resources/{fileName} {

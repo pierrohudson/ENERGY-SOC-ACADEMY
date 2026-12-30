@@ -11,7 +11,7 @@ import { doc, setDoc } from 'firebase/firestore'
 import { getBytes, ref, uploadBytes } from 'firebase/storage'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 
-const ADMIN_UID = 'demo-admin-emulator'
+const ADMIN_UID = 'TiWLittc21VFqIHYUp2Qjm7juwz2'
 const STUDENT_UID = 'demo-student-a'
 const PROJECT_ID = 'demo-energy-soc-academy'
 

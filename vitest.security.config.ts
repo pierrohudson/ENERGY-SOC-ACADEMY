@@ -6,5 +6,7 @@ export default defineConfig({
     include: ['tests/security/**/*.test.ts'],
     setupFiles: ['./tests/security/require-emulator.ts'],
     restoreMocks: true,
+    // Os arquivos de Rules compartilham o mesmo emulador e limpam o Firestore entre testes.
+    fileParallelism: false,
   },
 })
