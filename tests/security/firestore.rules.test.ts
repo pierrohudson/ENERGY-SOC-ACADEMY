@@ -301,7 +301,7 @@ suite('Firestore Security Rules', () => {
       questionPrompts: ['Qual ação ocorreu?'],
       questionPoints: [10],
       questionTypes: ['open'],
-      questionOptions: [[]],
+      questionOptions: { 'demo-question-new': [] },
       createdAt: serverTimestamp(),
     })
     batch.set(doc(adminDb, 'activities', 'demo-activity-new', 'answerKeys', 'v1'), {
@@ -324,7 +324,7 @@ suite('Firestore Security Rules', () => {
       questionPrompts: ['Qual escolha?'],
       questionPoints: [10],
       questionTypes: ['single_choice'],
-      questionOptions: [],
+      questionOptions: {},
       createdAt: serverTimestamp(),
     }))
     await assertFails(updateDoc(doc(adminDb, 'activities', 'demo-activity-new', 'versions', 'v1'), {

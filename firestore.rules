@@ -113,8 +113,10 @@ service cloud.firestore {
             data.keys().hasAll(['questionTypes', 'questionOptions'])
             && data.questionTypes is list
             && data.questionTypes.size() == data.questionIds.size()
-            && data.questionOptions is list
+            && data.questionOptions is map
             && data.questionOptions.size() == data.questionIds.size()
+            && data.questionOptions.keys().hasOnly(data.questionIds)
+            && data.questionOptions.values().all((value) => value is list)
           )
         )
         && data.createdAt is timestamp;

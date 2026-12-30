@@ -151,10 +151,10 @@ function mapVersion(
   const questionOptions = data.questionOptions === undefined
     ? questionIds.map(() => [])
     : (() => {
-      if (!Array.isArray(data.questionOptions) || data.questionOptions.some((options) => !Array.isArray(options))) {
-        throw new Error(`O campo ${label}.questionOptions deve ser uma lista de listas.`)
+      if (typeof data.questionOptions !== 'object' || data.questionOptions === null || Array.isArray(data.questionOptions)) {
+        throw new Error(`O campo ${label}.questionOptions deve ser um mapa por ID de pergunta.`)
       }
-      return data.questionOptions.map((options, index) => stringList(options, `${label}.questionOptions[${index}]`))
+      return questionIds.map((id) => stringList(data.questionOptions[id] ?? [], `${label}.questionOptions.${id}`))
     })()
   if (
     questionIds.length !== prompts.length
@@ -629,7 +629,7 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
       questionPrompts: input.questions.map((question) => question.prompt.trim()),
       questionPoints: input.questions.map((question) => question.points),
       questionTypes: input.questions.map((question) => question.type ?? 'open'),
-      questionOptions: input.questions.map((question) => question.options ?? []),
+      questionOptions: Object.fromEntries(input.questions.map((question) => [question.id, question.options ?? []])),
       createdAt: serverTimestamp(),
     })
     batch.set(keyRef, {
