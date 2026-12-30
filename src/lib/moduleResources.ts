@@ -26,6 +26,9 @@ export function detectResourceKind(url: string): ModuleResourceKind {
   if (host === 'vimeo.com' || host === 'www.vimeo.com' || host === 'player.vimeo.com') {
     return 'video'
   }
+  if (host === 'drive.google.com') {
+    return 'file'
+  }
   const extension = extensionOf(url)
   if (VIDEO_EXTENSIONS.includes(extension)) return 'video'
   if (FILE_EXTENSIONS.includes(extension)) return 'file'
@@ -76,8 +79,27 @@ export function vimeoEmbedUrl(url: string): string | null {
   return null
 }
 
+export function googleDriveFileId(url: string): string | null {
+  let parsed: URL
+  try {
+    parsed = new URL(url.trim())
+  } catch {
+    return null
+  }
+  if (parsed.hostname.toLowerCase() !== 'drive.google.com') return null
+  const match = /^\/file\/([A-Za-z0-9_-]{10,})(?:\/|$)/.exec(parsed.pathname)
+  if (match) return match[1]
+  const id = parsed.searchParams.get('id')
+  return id && /^[A-Za-z0-9_-]{10,}$/.test(id) ? id : null
+}
+
+export function googleDriveEmbedUrl(url: string): string | null {
+  const id = googleDriveFileId(url)
+  return id ? `https://drive.google.com/file/d/${id}/preview` : null
+}
+
 export function resourceEmbedUrl(resource: ModuleResource): string | null {
-  return youtubeEmbedUrl(resource.url) ?? vimeoEmbedUrl(resource.url)
+  return youtubeEmbedUrl(resource.url) ?? vimeoEmbedUrl(resource.url) ?? googleDriveEmbedUrl(resource.url)
 }
 
 export function isDirectVideoUrl(url: string): boolean {

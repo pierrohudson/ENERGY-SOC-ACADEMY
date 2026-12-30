@@ -529,7 +529,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
                     <input maxLength={500} onChange={(event) => setResourceDescription(event.target.value)} value={resourceDescription} />
                   </label>
                 </div>
-                <div className="form-actions"><span className="local-hint">Vídeos do YouTube/Vimeo e arquivos de vídeo, PDF ou imagem abrem dentro da plataforma; os demais links abrem em nova aba. Arquivos enviados vão para o Firebase Storage (máx. 20 MB).</span><button className="button button-outline" disabled={uploadingResource} onClick={addModuleResource} type="button"><Plus size={15} /> {uploadingResource ? 'Enviando arquivo…' : 'Adicionar recurso'}</button></div>
+                <div className="form-actions"><span className="local-hint">Vídeos do YouTube/Vimeo e links do Google Drive (PDF, vídeo, documento) abrem dentro da plataforma; os demais links abrem em nova aba. Arquivos enviados vão para o Firebase Storage (máx. 20 MB).</span><button className="button button-outline" disabled={uploadingResource} onClick={addModuleResource} type="button"><Plus size={15} /> {uploadingResource ? 'Enviando arquivo…' : 'Adicionar recurso'}</button></div>
               </div>
             </form>}
             {session.profile.role === 'admin' && <button className="text-button" onClick={() => setShowArchivedModules((value) => !value)}>{showArchivedModules ? 'Ocultar arquivados' : 'Ver arquivados'}</button>}

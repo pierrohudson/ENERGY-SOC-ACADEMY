@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   detectResourceKind,
   detectResourceKindFromFileName,
+  googleDriveEmbedUrl,
   isDirectVideoUrl,
   isPreviewableFile,
   resourceEmbedUrl,
@@ -50,7 +51,17 @@ describe('moduleResources', () => {
     expect(resourceEmbedUrl({ id: 'r2', title: 'Aula', kind: 'video', url: 'https://cdn.example.test/aula.mp4' })).toBeNull()
   })
 
-  it('classifies direct videos and previewable files', () => {
+  it('detects Google Drive links as files and embeds them in the platform', () => {
+    expect(detectResourceKind('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view?usp=sharing')).toBe('file')
+    expect(detectResourceKind('https://drive.google.com/open?id=1AbCdEfGhIjKlMnOpQrStUvWxYz')).toBe('file')
+    expect(googleDriveEmbedUrl('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view?usp=sharing')).toBe(
+      'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/preview',
+    )
+    expect(googleDriveEmbedUrl('https://example.test/manual.pdf')).toBeNull()
+    expect(resourceEmbedUrl({ id: 'r3', title: 'Apostila', kind: 'file', url: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view' })).toBe(
+      'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/preview',
+    )
+  })
     expect(isDirectVideoUrl('https://cdn.example.test/aula.mp4?token=1')).toBe(true)
     expect(isDirectVideoUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(false)
     expect(isPreviewableFile('https://example.test/manual.pdf')).toBe(true)
