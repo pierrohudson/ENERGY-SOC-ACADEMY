@@ -37,6 +37,7 @@ describe('student profile administration', () => {
         evaluations={[{
           id: 'final',
           submissionId: submission.id,
+          studentId: submission.studentId,
           score: 8,
           totalPoints: 10,
           feedback: 'Feedback manual.',
