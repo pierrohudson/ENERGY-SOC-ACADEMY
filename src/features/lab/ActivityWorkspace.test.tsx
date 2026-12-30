@@ -11,7 +11,7 @@ const state: AcademyState = {
     description: 'Descrição', context: 'Contexto', published: true, updatedAt: '2025-01-01T00:00:00.000Z',
     logs: [], questions: [{ id: 'q1', prompt: 'Pergunta?', points: 10, criteria: [] }],
   }],
-  submissions: [], evaluations: [], events: [],
+  profiles: [], submissions: [], evaluations: [], events: [],
 }
 
 const operations = {

@@ -13,6 +13,7 @@ import {
   type User,
 } from 'firebase/auth'
 import {
+  collection,
   collectionGroup,
   doc,
   getDoc,
@@ -257,12 +258,12 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
     await signInWithEmailPassword('demo-admin@example.test', 'demo-admin-password-only-for-emulator')
     const adminRepository = new FirebaseAcademyRepository(administrator.uid, 'admin')
 
-    let state = await adminRepository.saveStudentProfile({
-      uid: managedStudentUid,
+    const profiles = await adminRepository.saveStudentProfile({
+      id: managedStudentUid,
       displayName: 'Aluna de teste',
       active: false,
     })
-    expect(state.profiles).toContainEqual({
+    expect(profiles).toContainEqual({
       id: managedStudentUid,
       displayName: 'Aluna de teste',
       role: 'student',
@@ -273,19 +274,19 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
       'students', managedStudentUid, 'submissions',
     )))
 
-    state = await adminRepository.saveStudentProfile({
-      uid: managedStudentUid,
+    const updatedProfiles = await adminRepository.saveStudentProfile({
+      id: managedStudentUid,
       displayName: 'Aluna atualizada',
       active: true,
     })
-    expect(state.profiles).toContainEqual({
+    expect(updatedProfiles).toContainEqual({
       id: managedStudentUid,
       displayName: 'Aluna atualizada',
       role: 'student',
       active: true,
     })
 
-    state = await adminRepository.saveActivity({
+    const state = await adminRepository.saveActivity({
       moduleId: 'module-theory-emulator',
       title: 'Atividade teórica fictícia',
       description: 'Sem evidências anexas.',

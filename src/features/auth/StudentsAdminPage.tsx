@@ -40,7 +40,7 @@ export default function StudentsAdminPage({
     setEditing(profile)
     setUid(profile.id)
     setDisplayName(profile.displayName)
-    setActive(profile.active)
+    setActive(profile.active ?? false)
     setSaveError('')
   }
 
