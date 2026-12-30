@@ -294,7 +294,6 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
         updatedAt: new Date('2025-01-01T00:00:00.000Z'),
       })
     })
-    await signInWithEmailPassword('demo-admin@example.test', 'demo-admin-password-only-for-emulator')
     const { ref, uploadBytes } = await import('firebase/storage')
     const ctxStorage = environment.authenticatedContext(administrator.uid).storage()
     await uploadBytes(ref(ctxStorage, 'modules/module-upload-emulator/resources/direto.bin'), new Uint8Array([1, 2, 3]), { contentType: 'application/octet-stream' })
