@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   detectResourceKind,
+  detectResourceKindFromFileName,
   isDirectVideoUrl,
   isPreviewableFile,
   resourceEmbedUrl,
+  resourceTitleFromFileName,
+  sanitizeStorageFileName,
   validateModuleResources,
+  validateResourceFile,
   youtubeEmbedUrl,
 } from './moduleResources'
 import type { ModuleResource } from '../types/domain'
@@ -63,6 +67,26 @@ describe('moduleResources', () => {
       { id: 'video-1', title: 'Aula', kind: 'video', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
       { id: 'doc-1', title: 'Manual', kind: 'file', url: 'https://example.test/manual.pdf', description: 'Leitura obrigatória' },
     ])
+  })
+
+  it('detects kind and derives titles from uploaded file names', () => {
+    expect(detectResourceKindFromFileName('aula.mp4')).toBe('video')
+    expect(detectResourceKindFromFileName('manual.pdf')).toBe('file')
+    expect(detectResourceKindFromFileName('diagrama.png')).toBe('file')
+    expect(detectResourceKindFromFileName('sem-extensao')).toBe('link')
+    expect(resourceTitleFromFileName('aula-de-triagem.pdf')).toBe('aula de triagem')
+    expect(resourceTitleFromFileName('manual_v2.docx')).toBe('manual v2')
+    expect(resourceTitleFromFileName('.pdf')).toBe('Recurso enviado')
+    expect(sanitizeStorageFileName('meu arquivo (1).pdf')).toBe('meu-arquivo-1-.pdf')
+  })
+
+  it('validates uploaded files by size and extension', () => {
+    expect(() => validateResourceFile({ name: 'aula.mp4', size: 1024 })).not.toThrow()
+    expect(() => validateResourceFile({ name: 'aula.mp4', size: 0 })).toThrow()
+    expect(() => validateResourceFile({ name: 'aula.mp4', size: 21 * 1024 * 1024 })).toThrow()
+    expect(() => validateResourceFile({ name: 'planilha.xlsx', size: 1024 })).not.toThrow()
+    expect(() => validateResourceFile({ name: 'arquivo.xyz', size: 1024 })).toThrow()
+    expect(() => validateResourceFile({ name: '', size: 1024 })).toThrow()
   })
 
   it('rejects invalid resources', () => {

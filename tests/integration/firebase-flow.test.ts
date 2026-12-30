@@ -25,7 +25,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { signInWithEmailPassword } from '../../src/data/firebase/authRepository'
 import { FirebaseAcademyRepository } from '../../src/data/firebase/firebaseAcademyRepository'
-import { getFirebaseClient } from '../../src/data/firebase/firebaseClient'
+import { getFirebaseClient, uploadModuleResourceFile } from '../../src/data/firebase/firebaseClient'
 
 const REAL_ADMIN_UID = 'TiWLittc21VFqIHYUp2Qjm7juwz2'
 const PROJECT_ID = 'demo-energy-soc-academy'
@@ -276,6 +276,35 @@ describe('Firebase Auth + Firestore Emulator flow', () => {
       published: true,
       resources: [{ id: 'r1', title: 'Recurso', kind: 'link', url: 'ftp://example.test/arquivo' }],
     })).rejects.toThrow()
+  })
+
+  it('uploads a module resource file to Storage and saves its download URL', async () => {
+    const administrator = admin
+    if (!administrator) throw new Error('A conta admin do Emulator não foi criada.')
+    await signOut(getFirebaseClient().auth)
+    await environment.clearFirestore()
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'profiles', administrator.uid), {
+        displayName: 'Admin de teste',
+        role: 'admin',
+        active: true,
+        createdAt: new Date('2025-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+      })
+    })
+    await signInWithEmailPassword('demo-admin@example.test', 'demo-admin-password-only-for-emulator')
+    const url = await uploadModuleResourceFile('module-upload-emulator', new File(['conteudo ficticio'], 'manual-ficticio.pdf', { type: 'application/pdf' }))
+    expect(url).toContain('module-upload-emulator')
+    const adminRepository = new FirebaseAcademyRepository(administrator.uid, 'admin')
+    const saved = await adminRepository.saveModule({
+      id: 'module-upload-emulator',
+      title: 'Módulo com upload fictício',
+      description: 'Arquivo enviado ao Storage.',
+      position: 0,
+      published: true,
+      resources: [{ id: 'upload-1', title: 'Manual fictício', kind: 'file', url }],
+    })
+    expect(saved.modules[0].resources).toEqual([{ id: 'upload-1', title: 'Manual fictício', kind: 'file', url }])
   })
 
   it('creates and edits existing student profiles and saves theoretical activities without logs', async () => {

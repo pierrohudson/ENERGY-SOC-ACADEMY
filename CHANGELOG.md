@@ -1,5 +1,11 @@
 # Changelog
 
+## Upload de arquivos nos recursos de módulo
+
+- Admin pode enviar arquivo (vídeo, PDF, imagem, documento, planilha, apresentação ou compactado) direto do formulário de recurso; o arquivo vai para o Firebase Storage (`modules/{moduleId}/resources/…`) e a URL de download vira o recurso, abrindo dentro da plataforma quando pré-visualizável.
+- Upload limitado a 20 MB e tipos permitidos, validados no frontend e nas novas `storage.rules` (somente admin ativo grava; qualquer usuário autenticado lê). `storage.rules` precisa ser publicada manualmente no Firebase Console, junto com as Rules do Firestore.
+- Nenhuma Rules foi publicada e nenhum deploy foi feito.
+
 ## Recursos de módulo (arquivos, vídeos e links)
 
 - Admin pode adicionar até 20 recursos a um módulo: vídeos (YouTube/Vimeo ou arquivo direto), arquivos (PDF, imagem, documentos) e links externos, com título e descrição opcional.

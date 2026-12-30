@@ -1,0 +1,28 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/(default)/documents/profiles/$(request.auth.uid))
+        && get(/databases/(default)/documents/profiles/$(request.auth.uid)).data.role == 'admin'
+        && get(/databases/(default)/documents/profiles/$(request.auth.uid)).data.active == true;
+    }
+
+    match /modules/{moduleId}/resources/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin()
+        && request.resource.size <= 20 * 1024 * 1024
+        && request.resource.contentType.matches('^(video|image|audio|text)/.*$|application/(pdf|zip|rar|7z|msword|vnd\\.ms-excel|vnd\\.ms-powerpoint|vnd\\.openxmlformats-officedocument\\..*|json|octet-stream)$');
+      allow delete: if isAdmin();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

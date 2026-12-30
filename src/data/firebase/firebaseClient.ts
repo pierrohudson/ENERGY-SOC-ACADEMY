@@ -1,11 +1,14 @@
 import { getApps, initializeApp, type FirebaseApp } from 'firebase/app'
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signOut, type Auth } from 'firebase/auth'
 import { connectFirestoreEmulator, doc, getDoc, getFirestore, serverTimestamp, setDoc, type Firestore } from 'firebase/firestore'
+import { connectStorageEmulator, getDownloadURL, getStorage, ref, uploadBytes, type Storage } from 'firebase/storage'
+import { sanitizeStorageFileName } from '../lib/moduleResources'
 
 export interface FirebaseClient {
   app: FirebaseApp
   auth: Auth
   firestore: Firestore
+  storage: Storage
 }
 
 const STUDENT_AUTH_APP_NAME = 'energy-soc-academy-student-provisioning'
@@ -20,6 +23,15 @@ export function getStudentAuth(): Auth {
     connectAuthEmulator(auth, `http://${endpoint.host}:${endpoint.port}`, { disableWarnings: true })
   }
   return auth
+}
+
+export async function uploadModuleResourceFile(moduleId: string, file: File): Promise<string> {
+  const { storage } = getFirebaseClient()
+  const folder = moduleId.trim() ? moduleId : 'rascunho'
+  const path = `modules/${folder}/resources/${crypto.randomUUID()}-${sanitizeStorageFileName(file.name)}`
+  const fileRef = ref(storage, path)
+  await uploadBytes(fileRef, file, { contentType: file.type || undefined })
+  return getDownloadURL(fileRef)
 }
 
 export function getSyntheticStudentEmail(username: string): string {
@@ -123,6 +135,7 @@ function parseEmulatorEndpoint(value: string | undefined): { host: string; port:
 }
 
 let client: FirebaseClient | undefined
+let storageEmulatorConnected = false
 
 export function getFirebaseClient(): FirebaseClient {
   if (client) return client
@@ -150,11 +163,18 @@ export function getFirebaseClient(): FirebaseClient {
   const app = getApps().find((candidate) => candidate.name === '[DEFAULT]') ?? initializeApp(config)
   const auth = getAuth(app)
   const firestore = getFirestore(app)
+  const storage = getStorage(app)
   if (authEndpoint && firestoreEndpoint) {
     if (!auth.emulatorConfig) connectAuthEmulator(auth, `http://${authEndpoint.host}:${authEndpoint.port}`, { disableWarnings: true })
     connectFirestoreEmulator(firestore, firestoreEndpoint.host, firestoreEndpoint.port)
   }
-  client = { app, auth, firestore }
+  const storageHost = import.meta.env.VITE_FIREBASE_STORAGE_EMULATOR_HOST
+  if (storageHost && !storageEmulatorConnected) {
+    const storageEndpoint = parseEmulatorEndpoint(storageHost)
+    connectStorageEmulator(storage, storageEndpoint.host, storageEndpoint.port)
+    storageEmulatorConnected = true
+  }
+  client = { app, auth, firestore, storage }
   return client
 }
 

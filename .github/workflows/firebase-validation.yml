@@ -52,7 +52,7 @@ jobs:
         run: |
           npx --yes firebase-tools@16.0.1 emulators:exec \
             --project demo-energy-soc-academy \
-            --only firestore \
+            --only firestore,storage \
             "npm run test:security:ci"
           node scripts/assert-vitest-report.mjs security-test-results.json
 
@@ -65,10 +65,11 @@ jobs:
           VITE_FIREBASE_USE_EMULATORS: 'true'
           VITE_FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
           VITE_FIREBASE_FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+          VITE_FIREBASE_STORAGE_EMULATOR_HOST: 127.0.0.1:9199
         run: |
           npx --yes firebase-tools@16.0.1 emulators:exec \
             --project demo-energy-soc-academy \
-            --only auth,firestore \
+            --only auth,firestore,storage \
             "npm run test:integration:ci"
           node scripts/assert-vitest-report.mjs integration-test-results.json
 

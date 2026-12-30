@@ -89,6 +89,37 @@ export function isPreviewableFile(url: string): boolean {
   return extension === 'pdf' || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(extension)
 }
 
+export const MAX_MODULE_RESOURCE_FILE_SIZE = 20 * 1024 * 1024
+
+export function detectResourceKindFromFileName(fileName: string): ModuleResourceKind {
+  const extension = extensionOf(fileName)
+  if (VIDEO_EXTENSIONS.includes(extension)) return 'video'
+  if (FILE_EXTENSIONS.includes(extension)) return 'file'
+  return 'link'
+}
+
+export function resourceTitleFromFileName(fileName: string): string {
+  const base = fileName.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim()
+  return base ? base.slice(0, 120) : 'Recurso enviado'
+}
+
+export function sanitizeStorageFileName(fileName: string): string {
+  const safe = fileName.replace(/[^\w.\-]+/g, '-').replace(/-+/g, '-').replace(/^\.+/, '')
+  return safe || 'arquivo'
+}
+
+export function validateResourceFile(file: Pick<File, 'name' | 'size'>): void {
+  if (!file.name.trim()) throw new Error('Selecione um arquivo para enviar.')
+  if (file.size <= 0) throw new Error('O arquivo selecionado está vazio.')
+  if (file.size > MAX_MODULE_RESOURCE_FILE_SIZE) {
+    throw new Error('O arquivo deve ter no máximo 20 MB.')
+  }
+  const extension = extensionOf(file.name)
+  if (!VIDEO_EXTENSIONS.includes(extension) && !FILE_EXTENSIONS.includes(extension)) {
+    throw new Error('Formato de arquivo não suportado. Envie vídeo, PDF, imagem ou documento comum.')
+  }
+}
+
 export function validateModuleResources(resources: ModuleResource[]): ModuleResource[] {
   if (resources.length > 20) throw new Error('Um módulo pode ter no máximo 20 recursos.')
   const seen = new Set<string>()

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   ArrowRight,
@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Sun,
   Trash2,
+  Upload,
   UserRound,
   X,
 } from 'lucide-react'
@@ -28,13 +29,17 @@ import {
   signOutCurrentUser,
   type FirebaseSession,
 } from '../../data/firebase/authRepository'
+import { uploadModuleResourceFile } from '../../data/firebase/firebaseClient'
 import type { AcademyState, ModuleResource, Profile, UserRole } from '../../types/domain'
 import {
   detectResourceKind,
+  detectResourceKindFromFileName,
   isDirectVideoUrl,
   isPreviewableFile,
   resourceEmbedUrl,
+  resourceTitleFromFileName,
   validateModuleResources,
+  validateResourceFile,
 } from '../../lib/moduleResources'
 import academyLogo from '../../assets/energy-soc-academy.webp.png'
 
@@ -70,6 +75,8 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
   const [resourceUrl, setResourceUrl] = useState('')
   const [resourceKind, setResourceKind] = useState<'auto' | ModuleResource['kind']>('auto')
   const [resourceDescription, setResourceDescription] = useState('')
+  const [uploadingResource, setUploadingResource] = useState(false)
+  const resourceFileInputRef = useRef<HTMLInputElement>(null)
   const [showArchivedModules, setShowArchivedModules] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [profiles, setProfiles] = useState<Profile[]>([])
@@ -215,6 +222,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
     setResourceUrl('')
     setResourceKind('auto')
     setResourceDescription('')
+    if (resourceFileInputRef.current) resourceFileInputRef.current.value = ''
   }
 
   function addModuleResource() {
@@ -235,6 +243,32 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
       setError(null)
     } catch (resourceError) {
       setError(resourceError instanceof Error ? resourceError.message : 'Recurso inválido.')
+    }
+  }
+
+  async function handleResourceFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setUploadingResource(true)
+    setError(null)
+    try {
+      validateResourceFile(file)
+      const url = await uploadModuleResourceFile(moduleId, file)
+      const draft: ModuleResource = {
+        id: `resource-${crypto.randomUUID()}`,
+        title: resourceTitle.trim() || resourceTitleFromFileName(file.name),
+        kind: detectResourceKindFromFileName(file.name),
+        url,
+        ...(resourceDescription.trim() ? { description: resourceDescription } : {}),
+      }
+      setModuleResources(validateModuleResources([...moduleResources, draft]))
+      setResourceTitle('')
+      setResourceDescription('')
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : 'Não foi possível enviar o arquivo.')
+    } finally {
+      setUploadingResource(false)
     }
   }
 
@@ -475,6 +509,15 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
                   <label className="form-field">URL do recurso
                     <input maxLength={2048} onChange={(event) => setResourceUrl(event.target.value)} placeholder="https://…" value={resourceUrl} />
                   </label>
+                  <label className="form-field">Ou enviar arquivo
+                    <input
+                      accept="video/*,image/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar,.7z,.txt,.csv,.json"
+                      disabled={uploadingResource}
+                      onChange={handleResourceFileChange}
+                      ref={resourceFileInputRef}
+                      type="file"
+                    />
+                  </label>
                   <label className="form-field">Tipo
                     <select onChange={(event) => setResourceKind(event.target.value as 'auto' | ModuleResource['kind'])} value={resourceKind}>
                       <option value="auto">Detectar automaticamente</option>
@@ -487,7 +530,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
                     <input maxLength={500} onChange={(event) => setResourceDescription(event.target.value)} value={resourceDescription} />
                   </label>
                 </div>
-                <div className="form-actions"><span className="local-hint">Vídeos do YouTube/Vimeo e arquivos de vídeo, PDF ou imagem abrem dentro da plataforma; os demais links abrem em nova aba.</span><button className="button button-outline" onClick={addModuleResource} type="button"><Plus size={15} /> Adicionar recurso</button></div>
+                <div className="form-actions"><span className="local-hint">Vídeos do YouTube/Vimeo e arquivos de vídeo, PDF ou imagem abrem dentro da plataforma; os demais links abrem em nova aba. Arquivos enviados vão para o Firebase Storage (máx. 20 MB).</span><button className="button button-outline" disabled={uploadingResource} onClick={addModuleResource} type="button"><Plus size={15} /> {uploadingResource ? 'Enviando arquivo…' : 'Adicionar recurso'}</button></div>
               </div>
             </form>}
             {session.profile.role === 'admin' && <button className="text-button" onClick={() => setShowArchivedModules((value) => !value)}>{showArchivedModules ? 'Ocultar arquivados' : 'Ver arquivados'}</button>}
