@@ -1,5 +1,11 @@
 # Changelog
 
+## Restilização visual (sem alteração de backend)
+
+- Nova identidade visual em `src/styles.css`: fonte Manrope carregada no `index.html`, tokens de cor/sombra/raio refinados, sidebar com gradiente e navegação ativa em destaque, topbar fixa com desfoque, cards e painéis com elevação e hover, botões primários em gradiente, formulários e visualizador de logs modernizados.
+- Preservadas todas as classes, fluxos, dados fictícios e regras de autorização; nenhum arquivo de backend, Firebase, Firestore Rules ou `localStorage` foi alterado.
+- `tailwind.config.js` passa a usar `darkMode: 'class'` e a fonte padrão Manrope. Respeita `prefers-reduced-motion` e mantém foco visível para teclado.
+
 ## Upload de arquivos nos recursos de módulo
 
 - Admin pode enviar arquivo (vídeo, PDF, imagem, documento, planilha, apresentação ou compactado) direto do formulário de recurso; o arquivo vai para o Firebase Storage (`modules/{moduleId}/resources/…`) e a URL de download vira o recurso, abrindo dentro da plataforma quando pré-visualizável.
