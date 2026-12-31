@@ -9,6 +9,8 @@ import {
   saveDraftAnswer,
   startRevision,
   submitDraft,
+  updateEvaluation,
+  deleteEvaluation,
 } from '../../data/demo/localAcademy'
 import type { AcademyState, UserRole } from '../../types/domain'
 
@@ -27,6 +29,9 @@ const demoOperations: AcademyOperations = {
     evaluateSubmission(submissionId, actorId, answers, feedback),
   requestRevision: (submissionId, actorId, _answers, feedback) =>
     requestRevision(submissionId, actorId, feedback),
+  updateEvaluation: (submissionId, actorId, answers, feedback, _studentId, revisionRequested) =>
+    updateEvaluation(submissionId, actorId, answers, feedback, revisionRequested),
+  deleteEvaluation: (submissionId, actorId) => deleteEvaluation(submissionId, actorId),
 }
 
 export default function DemoActivityWorkspace({

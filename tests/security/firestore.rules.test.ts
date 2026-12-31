@@ -611,7 +611,7 @@ suite('Firestore Security Rules', () => {
     )
   })
 
-  it('allows one immutable evaluation per submitted attempt and exposes it only to its student', async () => {
+  it('allows one evaluation per submitted attempt and exposes it only to its student', async () => {
     const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
     const studentDb = environment.authenticatedContext(STUDENT_A).firestore()
     const otherStudentDb = environment.authenticatedContext(STUDENT_B).firestore()
@@ -714,7 +714,7 @@ suite('Firestore Security Rules', () => {
     await assertSucceeds(getDoc(evaluation))
   })
 
-  it('validates private per-question scores and keeps evaluation answers immutable', async () => {
+  it('validates private per-question scores and keeps evaluation answers editable only after grading', async () => {
     const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
     const studentDb = environment.authenticatedContext(STUDENT_A).firestore()
     const evaluation = doc(adminDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1', 'evaluation', 'final')
@@ -740,6 +740,33 @@ suite('Firestore Security Rules', () => {
     await assertSucceeds(getDoc(doc(studentDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1', 'evaluation', 'final', 'answers', 'demo-question-1')))
     await assertFails(updateDoc(answer, { awardedPoints: 10 }))
     await assertFails(deleteDoc(answer))
+  })
+
+  it('allows the admin to edit and delete an evaluation after grading', async () => {
+    const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
+    const evaluation = doc(adminDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1', 'evaluation', 'final')
+    const answer = doc(evaluation, 'answers', 'demo-question-1')
+    const submissionRef = doc(adminDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1')
+    const batch = writeBatch(adminDb)
+    batch.set(evaluation, {
+      score: 8, totalPoints: 10, feedback: 'Avaliação fictícia.', answerCount: 1,
+      revisionRequested: false, evaluatedAt: serverTimestamp(),
+    })
+    batch.set(answer, { awardedPoints: 8, feedback: 'Análise consistente.', evaluatedAt: serverTimestamp() })
+    batch.update(submissionRef, { status: 'reviewed', reviewFeedback: null, reviewedAt: serverTimestamp(), updatedAt: serverTimestamp() })
+    await assertSucceeds(batch.commit())
+
+    await assertSucceeds(setDoc(evaluation, {
+      score: 9, totalPoints: 10, feedback: 'Avaliação revisada.', answerCount: 1,
+      revisionRequested: false, evaluatedAt: serverTimestamp(),
+    }))
+    await assertSucceeds(setDoc(answer, { awardedPoints: 9, feedback: 'Revisado.', evaluatedAt: serverTimestamp() }))
+
+    const deleteBatch = writeBatch(adminDb)
+    deleteBatch.delete(answer)
+    deleteBatch.delete(evaluation)
+    deleteBatch.update(submissionRef, { status: 'submitted', reviewFeedback: null, reviewedAt: null, updatedAt: serverTimestamp() })
+    await assertSucceeds(deleteBatch.commit())
   })
 
   it('requires an evaluated revision request before linking a new immutable attempt', async () => {

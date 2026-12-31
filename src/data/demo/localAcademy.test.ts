@@ -9,6 +9,8 @@ import {
   saveDraftAnswer,
   startRevision,
   submitDraft,
+  updateEvaluation,
+  deleteEvaluation,
 } from './localAcademy'
 
 const STUDENT = 'demo-student'
@@ -119,6 +121,26 @@ describe('local demonstration repository', () => {
     expect(reloaded.submissions.find((item) => item.id === draft.id)?.status).toBe('reviewed')
     expect(reloaded.evaluations.find((item) => item.submissionId === draft.id)?.feedback).toBe('Boa análise, baseada em evidências.')
     expect(reloaded.submissions.find((item) => item.id === draft.id)?.answers[activity.questions[0].id]).toContain('Fato observado')
+  })
+
+  it('allows editing and deleting an evaluation after grading', () => {
+    const activity = loadAcademyState().activities[0]
+    const draft = createDraft(activity.id, STUDENT).submissions[0]
+    answerEveryQuestion(draft.id)
+    const scoring = activity.questions.map((question) => ({
+      questionId: question.id,
+      awardedPoints: question.points,
+      feedback: 'Critério atendido.',
+    }))
+    evaluateSubmission(draft.id, INSTRUCTOR, scoring, 'Boa análise.')
+    const updated = updateEvaluation(draft.id, INSTRUCTOR, scoring.map((item) => ({ ...item, awardedPoints: 0 })), 'Revisado.')
+    expect(updated.evaluations.find((item) => item.submissionId === draft.id)?.score).toBe(0)
+    expect(updated.evaluations.find((item) => item.submissionId === draft.id)?.feedback).toBe('Revisado.')
+    expect(updated.submissions.find((item) => item.id === draft.id)?.status).toBe('reviewed')
+    const deleted = deleteEvaluation(draft.id, INSTRUCTOR)
+    expect(deleted.evaluations.some((item) => item.submissionId === draft.id)).toBe(false)
+    expect(deleted.submissions.find((item) => item.id === draft.id)?.status).toBe('submitted')
+    expect(() => deleteEvaluation(draft.id, INSTRUCTOR)).toThrow(/ainda não foi corrigida/)
   })
 
   it('creates a new immutable attempt when the instructor requests a revision', () => {

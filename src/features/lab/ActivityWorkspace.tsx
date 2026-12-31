@@ -379,35 +379,30 @@ export default function ActivityWorkspace({
           <div className="review-grid">
             <div className="review-answer-list">
               {reviewingSubmission.snapshot.questions.map((question, index) => {
-                const award = existingEvaluation?.answers.find((item) => item.questionId === question.id)?.awardedPoints
                 return (
                   <section className="panel answer-review-card" key={question.id}>
                     <div className="question-title"><span>{String(index + 1).padStart(2, '0')}</span><strong>{question.prompt}</strong></div>
                     <div className="student-answer">{reviewingSubmission.answers[question.id] || 'Sem resposta.'}</div>
                     <div className="criteria-box"><strong>Critérios de avaliação</strong><ul>{question.criteria.map((criterion) => <li key={criterion}>{criterion}</li>)}</ul></div>
-                    {existingEvaluation ? (
-                      <div className="review-saved-score">{award ?? 0} / {question.points} pontos · avaliação registrada e imutável</div>
-                    ) : (
-                      <div className="review-scoring">
-                        <label className="form-field">Pontos (máx. {question.points})
-                          <input
-                            max={question.points}
-                            min={0}
-                            onChange={(event) => setEvaluationScores({ ...evaluationScores, [question.id]: event.target.value })}
-                            step="0.1"
-                            type="number"
-                            value={evaluationScores[question.id] ?? '0'}
-                          />
-                        </label>
-                        <label className="form-field">Comentário individual
-                          <textarea
-                            onChange={(event) => setEvaluationNotes({ ...evaluationNotes, [question.id]: event.target.value })}
-                            rows={2}
-                            value={evaluationNotes[question.id] ?? ''}
-                          />
-                        </label>
-                      </div>
-                    )}
+                    <div className="review-scoring">
+                      <label className="form-field">Pontos (máx. {question.points})
+                        <input
+                          max={question.points}
+                          min={0}
+                          onChange={(event) => setEvaluationScores({ ...evaluationScores, [question.id]: event.target.value })}
+                          step="0.1"
+                          type="number"
+                          value={evaluationScores[question.id] ?? '0'}
+                        />
+                      </label>
+                      <label className="form-field">Comentário individual
+                        <textarea
+                          onChange={(event) => setEvaluationNotes({ ...evaluationNotes, [question.id]: event.target.value })}
+                          rows={2}
+                          value={evaluationNotes[question.id] ?? ''}
+                        />
+                      </label>
+                    </div>
                   </section>
                 )
               })}
@@ -415,13 +410,58 @@ export default function ActivityWorkspace({
             <aside className="panel review-sidebar">
               <div className="eyebrow">AVALIAÇÃO</div>
               <h2>{existingEvaluation ? `${existingEvaluation.score.toFixed(1)} / 10` : 'Correção manual'}</h2>
+              <label className="form-field">Feedback geral
+                <textarea onChange={(event) => setGeneralFeedback(event.target.value)} rows={5} value={generalFeedback} />
+              </label>
               {existingEvaluation ? (
-                <p>{existingEvaluation.feedback || 'Sem feedback geral.'}</p>
+                <>
+                  <button
+                    className="button button-primary button-full"
+                    onClick={() => {
+                      const scores: AnswerEvaluation[] = reviewingSubmission.snapshot.questions.map((question) => ({
+                        questionId: question.id,
+                        awardedPoints: Number(evaluationScores[question.id] ?? 0),
+                        feedback: evaluationNotes[question.id] ?? '',
+                      }))
+                      run(() => actions.updateEvaluation(reviewingSubmission.id, activeActorId, scores, generalFeedback, reviewingSubmission.studentId), () => {
+                        setSelectedSubmissionId('')
+                        setSelectedStudentId('')
+                      })
+                    }}
+                  ><Check size={15} /> Salvar alterações</button>
+                  <div className="review-divider">OU</div>
+                  <button
+                    className="button button-outline button-full"
+                    onClick={() => {
+                      if (!generalFeedback.trim()) {
+                        onError('Escreva um feedback antes de solicitar revisão.')
+                        return
+                      }
+                      const scores: AnswerEvaluation[] = reviewingSubmission.snapshot.questions.map((question) => ({
+                        questionId: question.id,
+                        awardedPoints: Number(evaluationScores[question.id] ?? 0),
+                        feedback: evaluationNotes[question.id] ?? '',
+                      }))
+                      run(() => actions.updateEvaluation(reviewingSubmission.id, activeActorId, scores, generalFeedback, reviewingSubmission.studentId, true), () => {
+                        setSelectedSubmissionId('')
+                        setSelectedStudentId('')
+                      })
+                    }}
+                  >Solicitar nova tentativa</button>
+                  <button
+                    className="button button-danger button-full"
+                    onClick={() => {
+                      if (!window.confirm('Excluir esta avaliação? A tentativa volta para a fila de correção.')) return
+                      run(() => actions.deleteEvaluation(reviewingSubmission.id, activeActorId, reviewingSubmission.studentId), () => {
+                        setSelectedSubmissionId('')
+                        setSelectedStudentId('')
+                      })
+                    }}
+                  >Excluir avaliação</button>
+                  <p className="review-warning">Você pode editar nota e comentários a qualquer momento. Excluir devolve a tentativa à fila.</p>
+                </>
               ) : (
                 <>
-                  <label className="form-field">Feedback geral
-                    <textarea onChange={(event) => setGeneralFeedback(event.target.value)} rows={5} value={generalFeedback} />
-                  </label>
                   <button
                     className="button button-primary button-full"
                     onClick={() => {
@@ -455,7 +495,7 @@ export default function ActivityWorkspace({
                       })
                     }}
                   >Solicitar nova tentativa</button>
-                  <p className="review-warning">A avaliação registrada e as respostas enviadas não poderão ser editadas. Revisões criam uma nova tentativa.</p>
+                  <p className="review-warning">A avaliação registrada pode ser editada ou excluída depois, a qualquer momento.</p>
                 </>
               )}
             </aside>
@@ -507,6 +547,20 @@ export default function ActivityWorkspace({
               <button className="button button-primary button-small" onClick={() => openSubmission(submission)}>Corrigir <ArrowRight size={14} /></button>
             </div>
           ))}
+        </section>
+        <section className="panel correction-panel">
+          <div className="panel-heading"><div><div className="eyebrow">CORRIGIDAS</div><h2>Tentativas corrigidas</h2></div></div>
+          {state.submissions.filter((item) => item.status === 'reviewed' || item.status === 'revision_requested').length === 0 ? (
+            <p className="empty-state">Nenhuma tentativa corrigida ainda.</p>
+          ) : state.submissions.filter((item) => item.status === 'reviewed' || item.status === 'revision_requested').map((submission) => {
+            const evaluation = state.evaluations.find((item) => item.submissionId === submission.id && item.studentId === submission.studentId)
+            return (
+              <div className="correction-row" key={`${submission.studentId}__${submission.id}`}>
+                <div><strong>{submission.snapshot.title}</strong><span>{persistenceMode === 'firebase' ? (state.profiles.find((profile) => profile.id === submission.studentId)?.displayName ?? `UID ${submission.studentId}`) : 'Aluno demonstração'} · Tentativa {submission.attempt} · {submission.status === 'revision_requested' ? 'Revisão solicitada' : evaluation ? `${evaluation.score.toFixed(1)} / 10` : 'Corrigida'}</span></div>
+                <button className="button button-outline button-small" onClick={() => openSubmission(submission)}>Editar correção <ArrowRight size={14} /></button>
+              </div>
+            )
+          })}
         </section>
         <div className="lab-safety-note"><ShieldCheck size={16} /> {persistenceMode === 'firebase' ? 'Conteúdo e tentativas são carregados do Firestore autorizado.' : 'Conteúdo e tentativas de demonstração ficam armazenados localmente neste navegador.'}</div>
       </div>

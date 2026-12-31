@@ -293,6 +293,34 @@ export function submitDraft(submissionId: string, studentId: string): AcademySta
   })
 }
 
+function validateAnswerEvaluations(
+  submission: Submission,
+  answerEvaluations: AnswerEvaluation[],
+): { totalPoints: number; awardedPoints: number } {
+  const questionIds = new Set(submission.snapshot.questions.map((question) => question.id))
+  if (
+    answerEvaluations.length !== questionIds.size ||
+    answerEvaluations.some((item) => !questionIds.has(item.questionId))
+  ) {
+    throw new Error('Informe uma avaliação para cada pergunta desta tentativa.')
+  }
+  for (const question of submission.snapshot.questions) {
+    const answerEvaluation = answerEvaluations.find((item) => item.questionId === question.id)
+    if (
+      !answerEvaluation ||
+      !Number.isFinite(answerEvaluation.awardedPoints) ||
+      answerEvaluation.awardedPoints < 0 ||
+      answerEvaluation.awardedPoints > question.points
+    ) {
+      throw new Error(`A pontuação de "${question.prompt}" deve ficar entre 0 e ${question.points}.`)
+    }
+  }
+  return {
+    totalPoints: submission.snapshot.questions.reduce((sum, question) => sum + question.points, 0),
+    awardedPoints: answerEvaluations.reduce((sum, answer) => sum + answer.awardedPoints, 0),
+  }
+}
+
 export function evaluateSubmission(
   submissionId: string,
   actorId: string,
@@ -310,26 +338,7 @@ export function evaluateSubmission(
     if (submission.status !== 'submitted') {
       throw new Error('Esta tentativa não está aguardando correção.')
     }
-    const questionIds = new Set(submission.snapshot.questions.map((question) => question.id))
-    if (
-      answerEvaluations.length !== questionIds.size ||
-      answerEvaluations.some((item) => !questionIds.has(item.questionId))
-    ) {
-      throw new Error('Informe uma avaliação para cada pergunta desta tentativa.')
-    }
-    for (const question of submission.snapshot.questions) {
-      const answerEvaluation = answerEvaluations.find((item) => item.questionId === question.id)
-      if (
-        !answerEvaluation ||
-        !Number.isFinite(answerEvaluation.awardedPoints) ||
-        answerEvaluation.awardedPoints < 0 ||
-        answerEvaluation.awardedPoints > question.points
-      ) {
-        throw new Error(`A pontuação de "${question.prompt}" deve ficar entre 0 e ${question.points}.`)
-      }
-    }
-    const totalPoints = submission.snapshot.questions.reduce((sum, question) => sum + question.points, 0)
-    const awardedPoints = answerEvaluations.reduce((sum, answer) => sum + answer.awardedPoints, 0)
+    const { totalPoints, awardedPoints } = validateAnswerEvaluations(submission, answerEvaluations)
     const evaluation: Evaluation = {
       id: createId(),
       submissionId,
@@ -349,6 +358,75 @@ export function evaluateSubmission(
         evaluations: [...state.evaluations, evaluation],
       },
       'evaluation_created',
+      actorId,
+      submissionId,
+    )
+  })
+}
+
+export function updateEvaluation(
+  submissionId: string,
+  actorId: string,
+  answerEvaluations: AnswerEvaluation[],
+  feedback: string,
+  revisionRequested = false,
+): AcademyState {
+  return updateState((state) => {
+    const submission = state.submissions.find((item) => item.id === submissionId)
+    if (!submission) throw new Error('Esta tentativa não existe.')
+    const existing = state.evaluations.find((item) => item.submissionId === submissionId)
+    if (!existing || submission.status === 'submitted') {
+      throw new Error('Esta tentativa ainda não foi corrigida.')
+    }
+    const { totalPoints, awardedPoints } = validateAnswerEvaluations(submission, answerEvaluations)
+    const evaluation: Evaluation = {
+      ...existing,
+      score: Math.round((awardedPoints / totalPoints) * 100) / 10,
+      totalPoints,
+      feedback: feedback.trim(),
+      answers: clone(answerEvaluations),
+      evaluatedAt: timestamp(),
+    }
+    return recordEvent(
+      {
+        ...state,
+        submissions: state.submissions.map((item) =>
+          item.id === submissionId
+            ? {
+                ...item,
+                status: revisionRequested ? 'revision_requested' as const : 'reviewed' as const,
+                reviewFeedback: revisionRequested ? feedback.trim() : null,
+                reviewedAt: evaluation.evaluatedAt,
+              }
+            : item,
+        ),
+        evaluations: state.evaluations.map((item) => (item.id === existing.id ? evaluation : item)),
+      },
+      'evaluation_updated',
+      actorId,
+      submissionId,
+    )
+  })
+}
+
+export function deleteEvaluation(submissionId: string, actorId: string): AcademyState {
+  return updateState((state) => {
+    const submission = state.submissions.find((item) => item.id === submissionId)
+    if (!submission) throw new Error('Esta tentativa não existe.')
+    if (!state.evaluations.some((item) => item.submissionId === submissionId)) {
+      throw new Error('Esta tentativa ainda não foi corrigida.')
+    }
+    return recordEvent(
+      {
+        ...state,
+        submissions: state.submissions.map((item) =>
+          item.id === submissionId
+            ? { ...item, status: 'submitted' as const, reviewFeedback: null, reviewedAt: null }
+            : item,
+        ),
+        evaluations: state.evaluations.filter((item) => item.submissionId !== submissionId),
+      },
+      'evaluation_deleted',
       actorId,
       submissionId,
     )

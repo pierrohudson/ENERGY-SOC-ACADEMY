@@ -1,5 +1,11 @@
 # Changelog
 
+## Edição e exclusão de avaliação após o envio
+
+- Instrutor pode editar nota e comentários (por questão e gerais) de uma tentativa já corrigida, solicitar nova tentativa a partir da correção existente ou excluir a avaliação, devolvendo a tentativa à fila de correção.
+- Novas operações `updateEvaluation` e `deleteEvaluation` no repositório local e Firebase; `firestore.rules` permite update/delete de `evaluation/final` e `answers` quando a submissão está `reviewed`/`revision_requested`, e retorno a `submitted` ao excluir. As Rules precisam ser publicadas manualmente no Firebase Console.
+- Nova seção "Tentativas corrigidas" na tela do instrutor para reabrir correções. Nenhum deploy foi feito.
+
 ## Restilização visual (sem alteração de backend)
 
 - Nova identidade visual em `src/styles.css`: fonte Manrope carregada no `index.html`, tokens de cor/sombra/raio refinados, sidebar com gradiente e navegação ativa em destaque, topbar fixa com desfoque, cards e painéis com elevação e hover, botões primários em gradiente, formulários e visualizador de logs modernizados.

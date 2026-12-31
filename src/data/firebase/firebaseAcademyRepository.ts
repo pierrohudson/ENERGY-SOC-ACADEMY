@@ -803,6 +803,89 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     return this.recordEvaluation(submissionId, actorId, answers, feedback, true, studentId)
   }
 
+  async updateEvaluation(
+    submissionId: string,
+    actorId: string,
+    answers: AnswerEvaluation[],
+    feedback: string,
+    studentId?: string,
+    revisionRequested = false,
+  ): Promise<AcademyState> {
+    if (actorId !== this.uid || this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode corrigir tentativas.')
+    const state = await this.load()
+    const submission = state.submissions.find((item) => item.id === submissionId && (studentId === undefined || item.studentId === studentId))
+    if (!submission || submission.status === 'submitted') throw new Error('Esta tentativa ainda não foi corrigida.')
+    if (!state.evaluations.some((item) => item.submissionId === submissionId && item.studentId === submission.studentId)) {
+      throw new Error('Esta tentativa ainda não foi corrigida.')
+    }
+    const { totalPoints, score } = requireAnswers(submission, answers)
+    const { firestore } = getFirebaseClient()
+    const evaluationRef = doc(
+      firestore,
+      'students', submission.studentId,
+      'submissions', submission.id,
+      'evaluation', 'final',
+    )
+    const batch = writeBatch(firestore)
+    batch.set(evaluationRef, {
+      score,
+      totalPoints,
+      feedback: feedback.trim(),
+      answerCount: answers.length,
+      revisionRequested,
+      evaluatedAt: serverTimestamp(),
+    }, { merge: true })
+    for (const answer of answers) {
+      batch.set(doc(evaluationRef, 'answers', answer.questionId), {
+        awardedPoints: answer.awardedPoints,
+        feedback: answer.feedback.trim(),
+        evaluatedAt: serverTimestamp(),
+      }, { merge: true })
+    }
+    const submissionRef = doc(firestore, 'students', submission.studentId, 'submissions', submission.id)
+    batch.update(submissionRef, {
+      status: revisionRequested ? 'revision_requested' : 'reviewed',
+      reviewFeedback: revisionRequested ? feedback.trim() : null,
+      reviewedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+    await batch.commit()
+    return this.load()
+  }
+
+  async deleteEvaluation(
+    submissionId: string,
+    actorId: string,
+    studentId?: string,
+  ): Promise<AcademyState> {
+    if (actorId !== this.uid || this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode corrigir tentativas.')
+    const state = await this.load()
+    const submission = state.submissions.find((item) => item.id === submissionId && (studentId === undefined || item.studentId === studentId))
+    if (!submission) throw new Error('Esta tentativa não existe.')
+    const evaluation = state.evaluations.find((item) => item.submissionId === submissionId && item.studentId === submission.studentId)
+    if (!evaluation) throw new Error('Esta tentativa ainda não foi corrigida.')
+    const { firestore } = getFirebaseClient()
+    const evaluationRef = doc(
+      firestore,
+      'students', submission.studentId,
+      'submissions', submission.id,
+      'evaluation', 'final',
+    )
+    const batch = writeBatch(firestore)
+    for (const answer of evaluation.answers) {
+      batch.delete(doc(evaluationRef, 'answers', answer.questionId))
+    }
+    batch.delete(evaluationRef)
+    batch.update(doc(firestore, 'students', submission.studentId, 'submissions', submission.id), {
+      status: 'submitted',
+      reviewFeedback: null,
+      reviewedAt: null,
+      updatedAt: serverTimestamp(),
+    })
+    await batch.commit()
+    return this.load()
+  }
+
   private async recordEvaluation(
     submissionId: string,
     actorId: string,
