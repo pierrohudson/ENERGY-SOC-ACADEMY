@@ -168,6 +168,22 @@ h1, h2, h3, p { margin-top: 0; }
 .text-button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; color: var(--accent-deep); background: transparent; font-size: 10px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .module-list { margin-top: 18px; }
 .module-row { min-height: 55px; display: flex; flex-wrap: wrap; align-items: center; gap: 11px; border-bottom: 1px solid var(--border); }
+.module-row-open { width: 100%; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--border); background: transparent; cursor: pointer; text-align: left; }
+.module-row-open:hover { background: var(--surface-soft); }
+.module-row-arrow { color: var(--muted); }
+.module-info-open { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; cursor: pointer; text-align: left; }
+.module-info-open:hover strong { color: var(--accent-deep); text-decoration: underline; }
+.module-detail { display: grid; gap: 18px; }
+.module-back { justify-self: start; }
+.module-detail-header { display: flex; gap: 16px; align-items: flex-start; }
+.module-number-large { width: 44px; height: 44px; font-size: 13px; }
+.module-detail-title { flex: 1; min-width: 0; }
+.module-detail-title h2 { margin: 6px 0 6px; color: var(--text-strong); font-family: Manrope, sans-serif; font-size: 22px; letter-spacing: -.5px; }
+.module-detail-title p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.module-detail-meta { margin-top: 8px !important; color: var(--accent-deep); font-weight: 600; }
+.module-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.module-detail-nav { display: flex; justify-content: space-between; gap: 12px; }
+.module-detail-nav .button { max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .module-row:last-child { border-bottom: 0; }
 .module-number { width: 31px; height: 31px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid var(--border); border-radius: 7px; color: var(--muted); font-family: Consolas, monospace; font-size: 9px; }
 .module-number-current { border-color: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--accent-deep); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }

@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Activity,
+  ArrowLeft,
   ArrowRight,
   BookOpen,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   FileText,
   GraduationCap,
@@ -75,6 +78,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
   const [resourceDescription, setResourceDescription] = useState('')
   const [resourceFeedback, setResourceFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
   const [showArchivedModules, setShowArchivedModules] = useState(false)
+  const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [profileUid, setProfileUid] = useState('')
@@ -277,6 +281,26 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
     ? (academy.evaluations.reduce((sum, item) => sum + item.score, 0) / academy.evaluations.length).toFixed(1)
     : '—'
   const pendingCount = academy?.submissions.filter((item) => item.status === 'submitted').length ?? 0
+  const visibleModules = academy
+    ? academy.modules.filter((module) => !module.deletedAt && (showArchivedModules || !module.archived)).slice().sort((left, right) => left.position - right.position)
+    : []
+  const selectedModule = visibleModules.find((module) => module.id === selectedModuleId) ?? null
+  const selectedIndex = selectedModule ? visibleModules.findIndex((module) => module.id === selectedModule.id) : -1
+  const previousModule = selectedIndex > 0 ? visibleModules[selectedIndex - 1] : null
+  const nextModule = selectedIndex >= 0 && selectedIndex < visibleModules.length - 1 ? visibleModules[selectedIndex + 1] : null
+  const openModule = (moduleId: string) => {
+    setSelectedModuleId(moduleId)
+    setPage('modules')
+  }
+  const editModule = (module: AcademyState['modules'][number]) => {
+    setModuleId(module.id)
+    setModuleTitle(module.title)
+    setModuleDescription(module.description)
+    setModulePosition(String(module.position))
+    setModulePublished(module.published)
+    setModuleResources(module.resources ?? [])
+    setSelectedModuleId(null)
+  }
 
   return (
     <div className="app-shell firebase-shell">
@@ -297,7 +321,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
               aria-current={page === id ? 'page' : undefined}
               className={`nav-item ${page === id ? 'nav-item-active' : ''}`}
               key={id}
-              onClick={() => { setPage(id); setMobileMenuOpen(false) }}
+              onClick={() => { setPage(id); setMobileMenuOpen(false); if (id === 'modules') setSelectedModuleId(null) }}
             ><Icon size={18} /><span>{label}</span></button>
           ))}
         </nav>
@@ -428,11 +452,12 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
             <section className="panel firebase-data-panel">
               <div className="panel-heading"><div><div className="eyebrow">CONTEÚDO AUTORIZADO</div><h2>Módulos</h2></div><button className="text-button" onClick={() => setPage('modules')}>Ver módulos <ArrowRight size={15} /></button></div>
               {academy.modules.filter((module) => !module.archived).slice().sort((left, right) => left.position - right.position).map((module) => (
-                <div className="module-row" key={module.id}>
+                <button className="module-row module-row-open" key={module.id} onClick={() => openModule(module.id)} type="button">
                   <div className="module-number">{String(module.position).padStart(2, '0')}</div>
                   <div className="module-info"><strong>{module.title}</strong><span>{academy.activities.filter((item) => item.moduleId === module.id && item.published).length} atividades liberadas{(module.resources?.length ?? 0) > 0 ? ` · ${module.resources!.length} ${module.resources!.length === 1 ? 'recurso' : 'recursos'}` : ''}</span></div>
                   <div className="module-status">{module.published ? 'Disponível' : 'Rascunho'}</div>
-                </div>
+                  <ArrowRight size={15} className="module-row-arrow" />
+                </button>
               ))}
               {academy.modules.length === 0 && <p className="empty-state">Nenhum módulo publicado está disponível para esta conta.</p>}
             </section>
@@ -440,6 +465,58 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
         ) : page === 'modules' ? (
           <div className="page-content">
             <div className="lab-heading"><div className="eyebrow">FIRESTORE · CONTEÚDO</div><h1>Módulos</h1><p>Módulos visíveis conforme o perfil ativo e as regras de acesso.</p></div>
+            {selectedModule ? (
+              <div className="module-detail">
+                <button className="text-button module-back" onClick={() => setSelectedModuleId(null)} type="button"><ArrowLeft size={15} /> Todos os módulos</button>
+                <section className="panel module-detail-header">
+                  <div className="module-number module-number-large">{String(selectedModule.position).padStart(2, '0')}</div>
+                  <div className="module-detail-title">
+                    <div className="eyebrow">MÓDULO {String(selectedModule.position).padStart(2, '0')} · {selectedModule.archived ? 'ARQUIVADO' : selectedModule.published ? 'DISPONÍVEL' : 'RASCUNHO'}</div>
+                    <h2>{selectedModule.title}</h2>
+                    {selectedModule.description && <p>{selectedModule.description}</p>}
+                    <p className="module-detail-meta">{(selectedModule.resources?.length ?? 0)} {(selectedModule.resources?.length ?? 0) === 1 ? 'recurso' : 'recursos'} · {academy.activities.filter((item) => item.moduleId === selectedModule.id && !item.deletedAt && !item.archived && (session.profile.role === 'admin' || item.published)).length} atividades</p>
+                  </div>
+                  {session.profile.role === 'admin' && (
+                    <div className="module-detail-actions">
+                      <button className="button button-outline button-small" disabled={selectedModule.archived} onClick={() => editModule(selectedModule)} type="button">Editar</button>
+                      <button className="button button-outline button-small" onClick={() => {
+                        const verb = selectedModule.archived ? 'restaurar' : 'arquivar'
+                        if (!window.confirm(`Deseja ${verb} o módulo “${selectedModule.title}”? Os dados vinculados serão preservados.`)) return
+                        void repository.setModuleArchived?.(selectedModule.id, !selectedModule.archived).then(setAcademy).catch((archiveError: unknown) => setError(archiveError instanceof Error ? archiveError.message : 'Não foi possível alterar o módulo.'))
+                      }} type="button">{selectedModule.archived ? 'Restaurar' : 'Arquivar'}</button>
+                      <button className="button button-danger button-small" onClick={() => {
+                        if (!window.confirm(`Excluir o módulo “${selectedModule.title}”? O módulo será removido das listagens; histórico de atividades vinculadas será preservado.`)) return
+                        void repository.deleteModule?.(selectedModule.id).then(setAcademy).catch((deleteError: unknown) => setError(deleteError instanceof Error ? deleteError.message : 'Não foi possível excluir o módulo.'))
+                      }} type="button">Excluir</button>
+                    </div>
+                  )}
+                </section>
+                <section className="panel firebase-data-panel">
+                  <div className="panel-heading"><div><div className="eyebrow">CONTEÚDO DO MÓDULO</div><h2>Arquivos, vídeos e links</h2></div></div>
+                  {(selectedModule.resources?.length ?? 0) > 0 ? (
+                    <div className="module-resources-list">
+                      {selectedModule.resources!.map((resource) => <ModuleResourceViewer key={resource.id} resource={resource} />)}
+                    </div>
+                  ) : (
+                    <p className="empty-state">Este módulo ainda não tem arquivos, vídeos ou links cadastrados.</p>
+                  )}
+                </section>
+                <section className="panel firebase-data-panel">
+                  <div className="panel-heading"><div><div className="eyebrow">PRÁTICA</div><h2>Atividades do módulo</h2></div></div>
+                  {academy.activities.filter((item) => item.moduleId === selectedModule.id && !item.deletedAt && !item.archived && (session.profile.role === 'admin' || item.published)).map((activity) => (
+                    <div className="module-row" key={activity.id}>
+                      <div className="module-info"><strong>{activity.title}</strong><span>{activity.questions.length} {activity.questions.length === 1 ? 'questão' : 'questões'}</span></div>
+                      <button className="button button-outline button-small" onClick={() => setPage('activities')} type="button">Abrir no laboratório <ArrowRight size={14} /></button>
+                    </div>
+                  ))}
+                  {academy.activities.filter((item) => item.moduleId === selectedModule.id && !item.deletedAt && !item.archived && (session.profile.role === 'admin' || item.published)).length === 0 && <p className="empty-state">Nenhuma atividade publicada neste módulo.</p>}
+                </section>
+                <nav aria-label="Navegação entre módulos" className="module-detail-nav">
+                  {previousModule ? <button className="button button-outline" onClick={() => setSelectedModuleId(previousModule.id)} type="button"><ChevronLeft size={15} /> {previousModule.title}</button> : <span />}
+                  {nextModule ? <button className="button button-outline" onClick={() => setSelectedModuleId(nextModule.id)} type="button">{nextModule.title} <ChevronRight size={15} /></button> : <span />}
+                </nav>
+              </div>
+            ) : (<>
             {session.profile.role === 'admin' && <form className="panel firebase-module-form" onSubmit={(event) => void saveModule(event)}>
               <div className="panel-heading"><div><div className="eyebrow">ADMINISTRAÇÃO</div><h2>{moduleId ? 'Editar módulo' : 'Novo módulo'}</h2></div>
                 {moduleId && <button className="text-button" onClick={() => {
@@ -508,43 +585,33 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
             </form>}
             {session.profile.role === 'admin' && <button className="text-button" onClick={() => setShowArchivedModules((value) => !value)}>{showArchivedModules ? 'Ocultar arquivados' : 'Ver arquivados'}</button>}
             <section className="panel firebase-data-panel">
-              {academy.modules.filter((module) => !module.deletedAt && (showArchivedModules || !module.archived)).slice().sort((left, right) => left.position - right.position).map((module) => (
+              {visibleModules.map((module) => (
                 <div className="module-row" key={module.id}>
                   <div className="module-number">{String(module.position).padStart(2, '0')}</div>
-                  <div className="module-info"><strong>{module.title}</strong><span>{module.description}</span>{(module.resources?.length ?? 0) > 0 && <span className="module-resource-count">{module.resources!.length} {module.resources!.length === 1 ? 'recurso' : 'recursos'}</span>}</div>
+                  <button className="module-info module-info-open" onClick={() => setSelectedModuleId(module.id)} type="button">
+                    <strong>{module.title}</strong>
+                    <span>{module.description}</span>
+                    {(module.resources?.length ?? 0) > 0 && <span className="module-resource-count">{module.resources!.length} {module.resources!.length === 1 ? 'recurso' : 'recursos'}</span>}
+                  </button>
                   <div className="module-status">{module.archived ? 'Arquivado' : module.published ? 'Disponível' : 'Rascunho'}</div>
-                  {(module.resources?.length ?? 0) > 0 && (
-                    <details className="module-resources">
-                      <summary>Ver recursos ({module.resources!.length})</summary>
-                      <div className="module-resources-list">
-                        {module.resources!.map((resource) => <ModuleResourceViewer key={resource.id} resource={resource} />)}
-                      </div>
-                    </details>
-                  )}
                   {session.profile.role === 'admin' && <>
-                    <button className="button button-outline button-small" disabled={module.archived} onClick={() => {
-                      setModuleId(module.id)
-                      setModuleTitle(module.title)
-                      setModuleDescription(module.description)
-                      setModulePosition(String(module.position))
-                      setModulePublished(module.published)
-                      setModuleResources(module.resources ?? [])
-                    }}>Editar</button>
+                    <button className="button button-outline button-small" disabled={module.archived} onClick={() => editModule(module)} type="button">Editar</button>
                     <button className="button button-outline button-small" onClick={() => {
                       const verb = module.archived ? 'restaurar' : 'arquivar'
                       if (!window.confirm(`Deseja ${verb} o módulo “${module.title}”? Os dados vinculados serão preservados.`)) return
                       void repository.setModuleArchived?.(module.id, !module.archived).then(setAcademy).catch((archiveError: unknown) => setError(archiveError instanceof Error ? archiveError.message : 'Não foi possível alterar o módulo.'))
-                    }}>{module.archived ? 'Restaurar' : 'Arquivar'}</button>
+                    }} type="button">{module.archived ? 'Restaurar' : 'Arquivar'}</button>
                     <button className="button button-danger button-small" onClick={() => {
                       if (!window.confirm(`Excluir o módulo “${module.title}”? O módulo será removido das listagens; histórico de atividades vinculadas será preservado.`)) return
                       void repository.deleteModule?.(module.id).then(setAcademy).catch((deleteError: unknown) => setError(deleteError instanceof Error ? deleteError.message : 'Não foi possível excluir o módulo.'))
-                    }}>Excluir</button>
+                    }} type="button">Excluir</button>
                   </>}
                 </div>
               ))}
               {academy.modules.filter((module) => !module.deletedAt && (showArchivedModules || !module.archived)).length === 0 && <p className="empty-state">Nenhum módulo nesta lista.</p>}
               {session.profile.role === 'admin' && <p className="local-hint">Excluir oculta o módulo e preserva atividades e histórico vinculados.</p>}
             </section>
+            </>)}
           </div>
         ) : (
           <div className="page-content">

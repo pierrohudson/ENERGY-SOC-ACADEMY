@@ -69,6 +69,19 @@ describe('Firebase portal data-load errors', () => {
     confirm.mockRestore()
   })
 
+  it('opens a module detail page with its resources when the module is clicked', async () => {
+    mocks.load.mockResolvedValue({ schemaVersion: 1, modules: [{ id: 'demo-module', title: 'Módulo fictício', description: 'Descrição fictícia', position: 1, published: true, resources: [{ id: 'r1', title: 'Aula fictícia', kind: 'file', url: 'recursos/aula.pdf' }] }], activities: [], submissions: [], evaluations: [], events: [] })
+    render(<FirebasePortal />)
+    await screen.findByRole('heading', { name: 'Olá, Admin fictício.' })
+    fireEvent.click(screen.getByRole('button', { name: 'Módulos' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Módulo fictício/ }))
+    expect(await screen.findByRole('heading', { name: 'Módulo fictício' })).toBeInTheDocument()
+    expect(screen.getByText('Aula fictícia')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Todos os módulos/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Todos os módulos/ }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Módulo fictício' })).not.toBeInTheDocument())
+  })
+
   it('creates Auth account and profile from username while retaining the administrator session', async () => {
     mocks.load.mockResolvedValue({ schemaVersion: 1, modules: [], activities: [], submissions: [], evaluations: [], events: [] })
     mocks.listProfiles.mockResolvedValue([])
