@@ -9,6 +9,7 @@ import {
   resolveResourceUrl,
   resourceEmbedUrl,
   resourceTitleFromFileName,
+  resourceTitleFromUrl,
   sanitizeStorageFileName,
   validateModuleResources,
   validateResourceFile,
@@ -115,6 +116,15 @@ describe('moduleResources', () => {
     expect(detectResourceKind('recursos/aula.mp4')).toBe('video')
     expect(() => validateModuleResources([{ id: 'local-1', title: 'Manual', kind: 'file', url: 'recursos/manual.pdf' }])).not.toThrow()
     expect(() => validateModuleResources([{ id: 'local-1', title: 'Manual', kind: 'file', url: 'manual.pdf' }])).toThrow()
+  })
+
+  it('derives a fallback title from the resource URL', () => {
+    expect(resourceTitleFromUrl('https://drive.google.com/file/d/1abc/view?usp=sharing')).toBe('Material de estudo (Google Drive)')
+    expect(resourceTitleFromUrl('https://www.youtube.com/watch?v=abc123')).toBe('Vídeo do YouTube')
+    expect(resourceTitleFromUrl('https://vimeo.com/123456')).toBe('Vídeo do Vimeo')
+    expect(resourceTitleFromUrl('recursos/manual-de-triagem.pdf')).toBe('manual de triagem')
+    expect(resourceTitleFromUrl('https://example.test/arquivos/aula-01.mp4')).toBe('aula 01')
+    expect(resourceTitleFromUrl('https://example.test/')).toBe('Recurso')
   })
 
   it('rejects invalid resources', () => {

@@ -36,6 +36,7 @@ import {
   isPreviewableFile,
   resolveResourceUrl,
   resourceEmbedUrl,
+  resourceTitleFromUrl,
   validateModuleResources,
 } from '../../lib/moduleResources'
 import academyLogo from '../../assets/energy-soc-academy.webp.png'
@@ -229,7 +230,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
     const kind = resourceKind === 'auto' ? detectResourceKind(resourceUrl) : resourceKind
     const draft: ModuleResource = {
       id: `resource-${crypto.randomUUID()}`,
-      title: resourceTitle,
+      title: resourceTitle.trim() || resourceTitleFromUrl(resourceUrl),
       kind,
       url: resourceUrl,
       ...(resourceDescription.trim() ? { description: resourceDescription } : {}),

@@ -142,6 +142,29 @@ export function resourceTitleFromFileName(fileName: string): string {
   return base ? base.slice(0, 120) : 'Recurso enviado'
 }
 
+export function resourceTitleFromUrl(url: string): string {
+  const trimmed = url.trim()
+  if (isLocalResourcePath(trimmed)) {
+    const fileName = trimmed.split(/[?#]/)[0]?.split('/').pop() ?? ''
+    return resourceTitleFromFileName(fileName)
+  }
+  let parsed: URL | null = null
+  try {
+    parsed = new URL(trimmed)
+  } catch {
+    parsed = null
+  }
+  if (parsed) {
+    const host = parsed.hostname.toLowerCase()
+    if (host === 'drive.google.com') return 'Material de estudo (Google Drive)'
+    if (host === 'youtube.com' || host === 'www.youtube.com' || host === 'youtu.be' || host === 'm.youtube.com') return 'Vídeo do YouTube'
+    if (host === 'vimeo.com' || host === 'www.vimeo.com' || host === 'player.vimeo.com') return 'Vídeo do Vimeo'
+  }
+  const fileName = trimmed.split(/[?#]/)[0]?.split('/').pop() ?? ''
+  if (/\.[A-Za-z0-9]+$/.test(fileName)) return resourceTitleFromFileName(fileName)
+  return 'Recurso'
+}
+
 export function sanitizeStorageFileName(fileName: string): string {
   const safe = fileName.replace(/[^\w.\-]+/g, '-').replace(/-+/g, '-').replace(/^\.+/, '')
   return safe || 'arquivo'
