@@ -448,6 +448,24 @@ h1, h2, h3, p { margin-top: 0; }
 .correction-panel .panel-heading h2 { margin-top: 5px; }
 .correction-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0; border-top: 1px solid var(--border); }
 .empty-state { margin: 14px 0; color: var(--muted); font-size: 10px; }
+.trail-item { padding: 16px 0; border-bottom: 1px solid var(--border); }
+.trail-item:last-child { border-bottom: 0; }
+.trail-item-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.trail-item-header strong { color: var(--text-strong); font-size: 15px; }
+.trail-item-header span { color: var(--muted); font-size: 13px; }
+.trail-assignment-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-soft); }
+.trail-student-name { color: var(--text); font-size: 13px; font-weight: 600; }
+.trail-status { padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.trail-status-pending { color: #86692b; background: #faf4e5; }
+.trail-status-submitted { color: var(--accent-deep); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.trail-status-completed { color: #27785f; background: #eaf7f0; }
+.trail-certificate-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 12px; }
+.trail-certificate-form .form-field { flex: 1 1 260px; }
+.trail-student-picker { display: grid; gap: 6px; margin-top: 10px; }
+.trail-filter-field { width: 220px; }
+.checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); cursor: pointer; }
+fieldset.form-field { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; display: grid; gap: 8px; }
+fieldset.form-field legend { padding: 0 6px; font-size: 13px; font-weight: 700; color: var(--text-strong); }
 .lab-safety-note { display: flex; align-items: center; gap: 7px; margin-top: 13px; color: var(--muted); font-size: 9px; }
 .lab-safety-note svg { flex: 0 0 auto; color: var(--accent-deep); }
 .review-grid { display: grid; grid-template-columns: minmax(0, 1fr) 260px; align-items: start; gap: 14px; }

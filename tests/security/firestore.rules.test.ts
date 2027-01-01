@@ -848,4 +848,75 @@ suite('Firestore Security Rules', () => {
     expect(preserved.data()?.answers).toEqual({ 'demo-question-1': 'Resposta fictícia.' })
     expect(preserved.data()?.status).toBe('revision_requested')
   })
+
+  it('lets the admin create a trail item and assign it, the student submit a certificate and the admin review it', async () => {
+    const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
+    const studentDb = environment.authenticatedContext(STUDENT_A).firestore()
+    const otherStudentDb = environment.authenticatedContext(STUDENT_B).firestore()
+
+    await assertSucceeds(setDoc(doc(adminDb, 'trailItems', 'demo-trail-1'), {
+      kind: 'course',
+      title: 'Curso fictício de SOC',
+      provider: 'Plataforma fictícia',
+      url: 'https://exemplo.invalid/curso',
+      moduleId: null,
+      position: 1,
+      createdAt: serverTimestamp(),
+    }))
+    await assertFails(setDoc(doc(studentDb, 'trailItems', 'demo-trail-2'), {
+      kind: 'course',
+      title: 'Curso criado pelo aluno',
+      provider: null,
+      url: null,
+      moduleId: null,
+      position: 2,
+      createdAt: serverTimestamp(),
+    }))
+
+    const assignment = {
+      trailItemId: 'demo-trail-1',
+      studentId: STUDENT_A,
+      kind: 'course',
+      title: 'Curso fictício de SOC',
+      provider: 'Plataforma fictícia',
+      url: 'https://exemplo.invalid/curso',
+      moduleId: null,
+      status: 'pending',
+      certificateUrl: null,
+      certificateName: null,
+      assignedAt: serverTimestamp(),
+      submittedAt: null,
+      reviewedAt: null,
+      reviewedBy: null,
+    }
+    await assertSucceeds(setDoc(doc(adminDb, 'students', STUDENT_A, 'trail', 'demo-trail-1'), assignment))
+    await assertFails(setDoc(doc(studentDb, 'students', STUDENT_A, 'trail', 'demo-trail-1'), assignment))
+    await assertSucceeds(getDoc(doc(studentDb, 'students', STUDENT_A, 'trail', 'demo-trail-1')))
+    await assertFails(getDoc(doc(otherStudentDb, 'students', STUDENT_A, 'trail', 'demo-trail-1')))
+
+    await assertSucceeds(updateDoc(doc(studentDb, 'students', STUDENT_A, 'trail', 'demo-trail-1'), {
+      status: 'submitted',
+      certificateUrl: 'https://exemplo.invalid/certificado.pdf',
+      certificateName: 'certificado.pdf',
+      submittedAt: serverTimestamp(),
+    }))
+    await assertFails(updateDoc(doc(studentDb, 'students', STUDENT_A, 'trail', 'demo-trail-1'), {
+      status: 'completed',
+      reviewedAt: serverTimestamp(),
+      reviewedBy: STUDENT_A,
+    }))
+
+    await assertSucceeds(updateDoc(doc(adminDb, 'students', STUDENT_A, 'trail', 'demo-trail-1'), {
+      status: 'completed',
+      reviewedAt: serverTimestamp(),
+      reviewedBy: ADMIN_UID,
+    }))
+    await assertSucceeds(updateDoc(doc(adminDb, 'students', STUDENT_A, 'trail', 'demo-trail-1'), {
+      status: 'pending',
+      reviewedAt: serverTimestamp(),
+      reviewedBy: ADMIN_UID,
+    }))
+    await assertSucceeds(deleteDoc(doc(adminDb, 'students', STUDENT_A, 'trail', 'demo-trail-1')))
+    await assertFails(deleteDoc(doc(studentDb, 'students', STUDENT_A, 'trail', 'demo-trail-1')))
+  })
 })

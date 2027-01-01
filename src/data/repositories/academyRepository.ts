@@ -7,6 +7,7 @@ import type {
   Submission,
   ActivityInput,
   AnswerEvaluation,
+  TrailItemInput,
 } from '../../types/domain'
 
 export interface AcademyRepository {
@@ -57,6 +58,11 @@ export interface AcademyOperations {
   ): AcademyState | Promise<AcademyState>
   deleteEvaluation(submissionId: string, actorId: string, studentId?: string): AcademyState | Promise<AcademyState>
   deleteSubmission(submissionId: string, actorId: string, studentId?: string): AcademyState | Promise<AcademyState>
+  createTrailItem(input: TrailItemInput, actorId: string, studentIds: string[]): AcademyState | Promise<AcademyState>
+  assignTrailItem(trailItemId: string, actorId: string, studentIds: string[]): AcademyState | Promise<AcademyState>
+  unassignTrailAssignment(trailItemId: string, studentId: string, actorId: string): AcademyState | Promise<AcademyState>
+  submitTrailCertificate(trailItemId: string, studentId: string, certificateUrl: string, certificateName?: string | null): AcademyState | Promise<AcademyState>
+  reviewTrailAssignment(trailItemId: string, studentId: string, actorId: string, completed: boolean): AcademyState | Promise<AcademyState>
   setActivityArchived?(activityId: string, archived: boolean): Promise<AcademyState>
   deleteActivity?(activityId: string): Promise<AcademyState>
 }

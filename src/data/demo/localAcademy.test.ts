@@ -12,6 +12,11 @@ import {
   updateEvaluation,
   deleteEvaluation,
   deleteSubmission,
+  createTrailItem,
+  assignTrailItem,
+  unassignTrailAssignment,
+  submitTrailCertificate,
+  reviewTrailAssignment,
 } from './localAcademy'
 
 const STUDENT = 'demo-student'
@@ -177,5 +182,40 @@ describe('local demonstration repository', () => {
     expect(secondAttempt?.answers).toEqual(sent.submissions.find((item) => item.id === originalDraft.id)?.answers)
     expect(secondAttempt?.snapshot).toEqual(original?.snapshot)
     expect(loadAcademyState().submissions).toHaveLength(2)
+  })
+
+  it('creates a trail item for selected students, accepts a certificate and marks it completed', () => {
+    const created = createTrailItem(
+      { kind: 'course', title: 'Curso fictício de SOC', provider: 'Plataforma fictícia', url: 'https://exemplo.invalid/curso', position: 1 },
+      INSTRUCTOR,
+      [STUDENT, 'demo-student-2', STUDENT],
+    )
+    const item = created.trailItems.find((entry) => entry.title === 'Curso fictício de SOC')
+    expect(item).toBeDefined()
+    expect(created.trailAssignments.filter((entry) => entry.trailItemId === item!.id)).toHaveLength(2)
+    expect(created.trailAssignments.every((entry) => entry.status === 'pending')).toBe(true)
+
+    const submitted = submitTrailCertificate(item!.id, STUDENT, 'https://exemplo.invalid/certificado.pdf', 'certificado.pdf')
+    expect(submitted.trailAssignments.find((entry) => entry.trailItemId === item!.id && entry.studentId === STUDENT)?.status).toBe('submitted')
+    expect(() => submitTrailCertificate(item!.id, 'demo-student-2', '')).toThrow(/link ou envie/)
+
+    const reviewed = reviewTrailAssignment(item!.id, STUDENT, INSTRUCTOR, true)
+    expect(reviewed.trailAssignments.find((entry) => entry.trailItemId === item!.id && entry.studentId === STUDENT)?.status).toBe('completed')
+    const unreviewed = reviewTrailAssignment(item!.id, STUDENT, INSTRUCTOR, false)
+    expect(unreviewed.trailAssignments.find((entry) => entry.trailItemId === item!.id && entry.studentId === STUDENT)?.status).toBe('pending')
+
+    const assigned = assignTrailItem(item!.id, INSTRUCTOR, ['demo-student-3'])
+    expect(assigned.trailAssignments.filter((entry) => entry.trailItemId === item!.id)).toHaveLength(3)
+    const unassigned = unassignTrailAssignment(item!.id, 'demo-student-3', INSTRUCTOR)
+    expect(unassigned.trailAssignments.some((entry) => entry.trailItemId === item!.id && entry.studentId === 'demo-student-3')).toBe(false)
+  })
+
+  it('requires a valid module for module trail items and rejects certificates on modules', () => {
+    const moduleId = loadAcademyState().modules[0]!.id
+    expect(() => createTrailItem({ kind: 'module', title: 'Módulo fictício', position: 0 }, INSTRUCTOR, [STUDENT])).toThrow(/módulo válido/)
+    const created = createTrailItem({ kind: 'module', title: 'Módulo fictício', moduleId, position: 0 }, INSTRUCTOR, [STUDENT])
+    const item = created.trailItems.find((entry) => entry.title === 'Módulo fictício')
+    expect(item).toBeDefined()
+    expect(() => submitTrailCertificate(item!.id, STUDENT, 'https://exemplo.invalid/cert.pdf')).toThrow(/cursos externos/)
   })
 })

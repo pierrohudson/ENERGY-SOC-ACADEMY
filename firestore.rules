@@ -300,6 +300,43 @@ service cloud.firestore {
         && data.evaluatedAt == request.time;
     }
 
+    function validTrailItem(data) {
+      return data.keys().hasAll(['kind', 'title', 'provider', 'url', 'moduleId', 'position', 'createdAt'])
+        && data.keys().hasOnly(['kind', 'title', 'provider', 'url', 'moduleId', 'position', 'createdAt'])
+        && data.kind in ['course', 'module']
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && (data.provider == null || (data.provider is string && data.provider.size() <= 120))
+        && (data.url == null || (data.url is string && data.url.size() <= 2000))
+        && (data.moduleId == null || (data.moduleId is string && data.moduleId.size() > 0))
+        && (data.kind != 'module' || data.moduleId is string)
+        && data.position is int
+        && data.position >= 0
+        && data.createdAt == request.time;
+    }
+
+    function validTrailAssignment(studentId, trailItemId, data) {
+      return data.keys().hasAll(['trailItemId', 'studentId', 'kind', 'title', 'provider', 'url', 'moduleId', 'status', 'certificateUrl', 'certificateName', 'assignedAt', 'submittedAt', 'reviewedAt', 'reviewedBy'])
+        && data.keys().hasOnly(['trailItemId', 'studentId', 'kind', 'title', 'provider', 'url', 'moduleId', 'status', 'certificateUrl', 'certificateName', 'assignedAt', 'submittedAt', 'reviewedAt', 'reviewedBy'])
+        && data.trailItemId == trailItemId
+        && data.studentId == studentId
+        && data.kind in ['course', 'module']
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && (data.provider == null || (data.provider is string && data.provider.size() <= 120))
+        && (data.url == null || (data.url is string && data.url.size() <= 2000))
+        && (data.moduleId == null || (data.moduleId is string && data.moduleId.size() > 0))
+        && data.status in ['pending', 'submitted', 'completed']
+        && (data.certificateUrl == null || (data.certificateUrl is string && data.certificateUrl.size() > 0 && data.certificateUrl.size() <= 2000))
+        && (data.certificateName == null || (data.certificateName is string && data.certificateName.size() <= 200))
+        && data.assignedAt is timestamp
+        && (data.submittedAt == null || data.submittedAt is timestamp)
+        && (data.reviewedAt == null || data.reviewedAt is timestamp)
+        && (data.reviewedBy == null || (data.reviewedBy is string && data.reviewedBy.size() > 0));
+    }
+
     match /profiles/{uid} {
       allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow list: if isAdmin();
@@ -474,6 +511,49 @@ service cloud.firestore {
         }
       }
 
+    }
+
+    match /trailItems/{trailItemId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && validTrailItem(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    match /students/{studentId}/trail/{trailItemId} {
+      allow read: if isAdmin() || hasActiveStudentProfile(studentId);
+      allow create: if isAdmin()
+        && validTrailAssignment(studentId, trailItemId, request.resource.data)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.certificateUrl == null
+        && request.resource.data.certificateName == null
+        && request.resource.data.submittedAt == null
+        && request.resource.data.reviewedAt == null
+        && request.resource.data.reviewedBy == null
+        && request.resource.data.assignedAt == request.time;
+      allow update: if isAdmin()
+        && validTrailAssignment(studentId, trailItemId, request.resource.data)
+        && request.resource.data.assignedAt == resource.data.assignedAt
+        && request.resource.data.status in ['pending', 'completed']
+        && request.resource.data.reviewedAt == request.time
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.certificateUrl == resource.data.certificateUrl
+        && request.resource.data.certificateName == resource.data.certificateName
+        && request.resource.data.submittedAt == resource.data.submittedAt
+        || hasActiveStudentProfile(studentId)
+        && validTrailAssignment(studentId, trailItemId, request.resource.data)
+        && request.resource.data.assignedAt == resource.data.assignedAt
+        && request.resource.data.status == 'submitted'
+        && request.resource.data.certificateUrl is string
+        && request.resource.data.certificateUrl.size() > 0
+        && request.resource.data.submittedAt == request.time
+        && request.resource.data.reviewedAt == null
+        && request.resource.data.reviewedBy == null
+        && request.resource.data.kind == resource.data.kind
+        && request.resource.data.title == resource.data.title
+        && request.resource.data.provider == resource.data.provider
+        && request.resource.data.url == resource.data.url
+        && request.resource.data.moduleId == resource.data.moduleId;
+      allow delete: if isAdmin();
     }
 
     match /students/{studentId}/activityAccess/{accessId} {

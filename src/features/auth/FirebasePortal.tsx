@@ -16,6 +16,7 @@ import {
   Moon,
   Play,
   Plus,
+  Route,
   Sun,
   Trash2,
   UserRound,
@@ -43,13 +44,14 @@ import {
 } from '../../lib/moduleResources'
 import academyLogo from '../../assets/energy-soc-academy.webp.png'
 
-type FirebasePage = 'overview' | 'modules' | 'activities' | 'progress' | 'students'
+type FirebasePage = 'overview' | 'modules' | 'activities' | 'progress' | 'students' | 'trail'
 
 const pages: { id: FirebasePage; label: string; icon: typeof LayoutDashboard; adminOnly?: boolean }[] = [
   { id: 'overview', label: 'Visão geral', icon: LayoutDashboard },
   { id: 'modules', label: 'Módulos', icon: BookOpen },
   { id: 'activities', label: 'Laboratório', icon: Activity },
   { id: 'progress', label: 'Desempenho', icon: GraduationCap },
+  { id: 'trail', label: 'Trilha', icon: Route },
   { id: 'students', label: 'Alunos', icon: UserRound, adminOnly: true },
 ]
 
@@ -86,6 +88,16 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
   const [profileName, setProfileName] = useState('')
   const [profileActive, setProfileActive] = useState(true)
   const [editingProfileUid, setEditingProfileUid] = useState('')
+  const [trailKind, setTrailKind] = useState<'course' | 'module'>('course')
+  const [trailTitle, setTrailTitle] = useState('')
+  const [trailProvider, setTrailProvider] = useState('')
+  const [trailUrl, setTrailUrl] = useState('')
+  const [trailModuleId, setTrailModuleId] = useState('')
+  const [trailPosition, setTrailPosition] = useState('0')
+  const [trailAudience, setTrailAudience] = useState<'all' | 'selected'>('all')
+  const [trailSelectedStudents, setTrailSelectedStudents] = useState<string[]>([])
+  const [trailStudentFilter, setTrailStudentFilter] = useState('')
+  const [trailCertificateLinks, setTrailCertificateLinks] = useState<Record<string, string>>({})
   const role: UserRole = session?.profile.role === 'admin' ? 'instructor' : 'student'
   const repository = useMemo(
     () => session ? new FirebaseAcademyRepository(session.user.uid, session.profile.role) : null,
@@ -208,6 +220,72 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
       setProfiles(await repository.listProfiles())
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Não foi possível consultar os perfis de alunos.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveTrailItem(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!repository?.createTrailItem || !session) return
+    const studentIds = trailAudience === 'all'
+      ? profiles.filter((profile) => profile.active).map((profile) => profile.id)
+      : trailSelectedStudents
+    if (studentIds.length === 0) {
+      setError('Selecione pelo menos um aluno para a trilha.')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      const next = await repository.createTrailItem({
+        kind: trailKind,
+        title: trailTitle.trim(),
+        provider: trailProvider.trim() || undefined,
+        url: trailUrl.trim() || undefined,
+        moduleId: trailKind === 'module' ? trailModuleId || undefined : undefined,
+        position: Number(trailPosition) || 0,
+      }, session.user.uid, studentIds)
+      setAcademy(next)
+      setTrailTitle('')
+      setTrailProvider('')
+      setTrailUrl('')
+      setTrailModuleId('')
+      setTrailPosition('0')
+      setTrailSelectedStudents([])
+      setTrailAudience('all')
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Não foi possível adicionar o item à trilha.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitTrailCertificate(trailItemId: string, certificateUrl: string) {
+    if (!repository?.submitTrailCertificate || !session) return
+    setBusy(true)
+    setError(null)
+    try {
+      setAcademy(await repository.submitTrailCertificate(trailItemId, session.user.uid, certificateUrl))
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Não foi possível enviar o certificado.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function uploadTrailCertificate(event: React.ChangeEvent<HTMLInputElement>, trailItemId: string) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !repository?.submitTrailCertificate || !session) return
+    setBusy(true)
+    setError(null)
+    try {
+      const { uploadTrailCertificateFile } = await import('../../data/firebase/firebaseClient')
+      const certificateUrl = await uploadTrailCertificateFile(session.user.uid, trailItemId, file)
+      setAcademy(await repository.submitTrailCertificate(trailItemId, session.user.uid, certificateUrl, file.name))
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : 'Não foi possível enviar o certificado.')
     } finally {
       setBusy(false)
     }
@@ -425,6 +503,133 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
               {profiles.map((profile) => <div className="module-row" key={profile.id}><div className="module-info"><strong>{profile.displayName}</strong><span>UID: {profile.id}</span></div><div className="module-status">{profile.active ? 'Ativo' : 'Inativo'}</div><button className="button button-outline button-small" onClick={() => { setEditingProfileUid(profile.id); setProfileUid(profile.id); setProfileName(profile.displayName); setProfileActive(profile.active ?? false) }}>Editar</button><button className="button button-outline button-small" disabled={busy} onClick={() => { setBusy(true); void repository.saveStudentProfile?.({ id: profile.id, displayName: profile.displayName, active: !profile.active }).then(setProfiles).catch((saveError: unknown) => setError(saveError instanceof Error ? saveError.message : 'Não foi possível alterar o status.')).finally(() => setBusy(false)) }}>{profile.active ? 'Desativar' : 'Ativar'}</button></div>)}
               {profiles.length === 0 && <p className="empty-state">Carregue a lista para consultar os perfis de aluno existentes.</p>}
             </section>
+          </div>
+        ) : page === 'trail' ? (
+          <div className="page-content">
+            <div className="lab-heading"><h1>Trilha de aprendizado</h1></div>
+            {session.profile.role === 'admin' ? (
+              <>
+                <form className="panel firebase-module-form" onSubmit={(event) => void saveTrailItem(event)}>
+                  <div className="panel-heading"><div><h2>Adicionar item à trilha</h2></div></div>
+                  <div className="form-grid">
+                    <label className="form-field">Tipo
+                      <select onChange={(event) => setTrailKind(event.target.value as 'course' | 'module')} value={trailKind}>
+                        <option value="course">Curso externo (certificado)</option>
+                        <option value="module">Módulo da plataforma</option>
+                      </select>
+                    </label>
+                    <label className="form-field">Título
+                      <input maxLength={200} onChange={(event) => setTrailTitle(event.target.value)} required value={trailTitle} />
+                    </label>
+                    <label className="form-field">Plataforma / fornecedor
+                      <input maxLength={120} onChange={(event) => setTrailProvider(event.target.value)} value={trailProvider} />
+                    </label>
+                    {trailKind === 'course' ? (
+                      <label className="form-field">Link do curso
+                        <input maxLength={2000} onChange={(event) => setTrailUrl(event.target.value)} placeholder="https://…" value={trailUrl} />
+                      </label>
+                    ) : (
+                      <label className="form-field">Módulo da plataforma
+                        <select onChange={(event) => setTrailModuleId(event.target.value)} required value={trailModuleId}>
+                          <option value="">Selecione um módulo</option>
+                          {academy.modules.filter((module) => !module.archived).map((module) => (
+                            <option key={module.id} value={module.id}>{module.title}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    <label className="form-field">Posição na trilha
+                      <input min={0} onChange={(event) => setTrailPosition(event.target.value)} type="number" value={trailPosition} />
+                    </label>
+                  </div>
+                  <fieldset className="form-field">
+                    <legend>Para quem?</legend>
+                    <label className="checkbox-row"><input checked={trailAudience === 'all'} onChange={() => setTrailAudience('all')} type="radio" /> Todos os alunos ativos</label>
+                    <label className="checkbox-row"><input checked={trailAudience === 'selected'} onChange={() => setTrailAudience('selected')} type="radio" /> Apenas alguns alunos</label>
+                    {trailAudience === 'selected' && (
+                      <div className="trail-student-picker">
+                        {profiles.filter((profile) => profile.active).map((profile) => (
+                          <label className="checkbox-row" key={profile.id}>
+                            <input checked={trailSelectedStudents.includes(profile.id)} onChange={(event) => setTrailSelectedStudents((current) => event.target.checked ? [...current, profile.id] : current.filter((id) => id !== profile.id))} type="checkbox" /> {profile.displayName}
+                          </label>
+                        ))}
+                        {profiles.filter((profile) => profile.active).length === 0 && <p className="empty-state">Nenhum aluno ativo cadastrado.</p>}
+                      </div>
+                    )}
+                  </fieldset>
+                  <div className="form-actions">
+                    <button className="button button-primary" disabled={busy} type="submit">Adicionar à trilha</button>
+                  </div>
+                </form>
+
+                <section className="panel firebase-data-panel">
+                  <div className="panel-heading"><div><h2>Trilha de cada aluno</h2></div>
+                    <label className="form-field trail-filter-field">Aluno
+                      <select onChange={(event) => setTrailStudentFilter(event.target.value)} value={trailStudentFilter}>
+                        <option value="">Todos os alunos</option>
+                        {profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.displayName}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                  {academy.trailItems.slice().sort((left, right) => left.position - right.position).map((item) => {
+                    const assignments = academy.trailAssignments.filter((assignment) => assignment.trailItemId === item.id && (!trailStudentFilter || assignment.studentId === trailStudentFilter))
+                    return (
+                      <div className="trail-item" key={item.id}>
+                        <div className="trail-item-header">
+                          <strong>{item.title}</strong>
+                          <span>{item.kind === 'course' ? 'Curso externo' : 'Módulo da plataforma'}{item.provider ? ` · ${item.provider}` : ''}</span>
+                        </div>
+                        {assignments.length === 0 && <p className="empty-state">Nenhum aluno nesta trilha.</p>}
+                        {assignments.map((assignment) => {
+                          const student = profiles.find((profile) => profile.id === assignment.studentId)
+                          return (
+                            <div className="trail-assignment-row" key={assignment.id}>
+                              <span className="trail-student-name">{student?.displayName ?? assignment.studentId}</span>
+                              <span className={`trail-status trail-status-${assignment.status}`}>{assignment.status === 'completed' ? 'Concluído' : assignment.status === 'submitted' ? 'Certificado enviado' : 'Pendente'}</span>
+                              {assignment.certificateUrl && <a className="text-button" href={assignment.certificateUrl} rel="noreferrer" target="_blank">Ver certificado <ExternalLink size={14} /></a>}
+                              <button className="button button-outline button-small" disabled={busy} onClick={() => { setBusy(true); void repository.reviewTrailAssignment?.(item.id, assignment.studentId, session.user.uid, assignment.status !== 'completed').then(setAcademy).catch((reviewError: unknown) => setError(reviewError instanceof Error ? reviewError.message : 'Não foi possível atualizar a trilha.')).finally(() => setBusy(false)) }} type="button">
+                                {assignment.status === 'completed' ? 'Desmarcar' : 'Marcar como concluído'}
+                              </button>
+                              <button aria-label={`Remover ${student?.displayName ?? assignment.studentId} da trilha`} className="icon-button" disabled={busy} onClick={() => { setBusy(true); void repository.unassignTrailAssignment?.(item.id, assignment.studentId, session.user.uid).then(setAcademy).catch((removeError: unknown) => setError(removeError instanceof Error ? removeError.message : 'Não foi possível remover da trilha.')).finally(() => setBusy(false)) }} type="button"><X size={15} /></button>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )
+                  })}
+                  {academy.trailItems.length === 0 && <p className="empty-state">Nenhum item na trilha ainda. Adicione um curso ou módulo acima.</p>}
+                </section>
+              </>
+            ) : (
+              <section className="panel firebase-data-panel">
+                <div className="panel-heading"><div><h2>Minha trilha</h2></div></div>
+                {academy.trailAssignments.filter((assignment) => assignment.studentId === session.user.uid).slice().sort((left, right) => new Date(left.assignedAt).getTime() - new Date(right.assignedAt).getTime()).map((assignment) => (
+                  <div className="trail-item" key={assignment.id}>
+                    <div className="trail-item-header">
+                      <strong>{assignment.title}</strong>
+                      <span>{assignment.kind === 'course' ? 'Curso externo' : 'Módulo da plataforma'}{assignment.provider ? ` · ${assignment.provider}` : ''}</span>
+                    </div>
+                    <span className={`trail-status trail-status-${assignment.status}`}>{assignment.status === 'completed' ? 'Concluído' : assignment.status === 'submitted' ? 'Certificado enviado' : 'Pendente'}</span>
+                    {assignment.kind === 'course' && assignment.url && <a className="text-button" href={assignment.url} rel="noreferrer" target="_blank">Acessar curso <ExternalLink size={14} /></a>}
+                    {assignment.kind === 'module' && assignment.moduleId && <button className="text-button" onClick={() => openModule(assignment.moduleId!)} type="button">Abrir módulo <ArrowRight size={14} /></button>}
+                    {assignment.kind === 'course' && assignment.status !== 'completed' && (
+                      <div className="trail-certificate-form">
+                        <label className="form-field">Link do certificado
+                          <input maxLength={2000} onChange={(event) => setTrailCertificateLinks((current) => ({ ...current, [assignment.trailItemId]: event.target.value }))} placeholder="https://…" value={trailCertificateLinks[assignment.trailItemId] ?? ''} />
+                        </label>
+                        <button className="button button-primary button-small" disabled={busy || !(trailCertificateLinks[assignment.trailItemId] ?? '').trim()} onClick={() => void submitTrailCertificate(assignment.trailItemId, trailCertificateLinks[assignment.trailItemId].trim())} type="button">Enviar certificado</button>
+                        <label className="button button-outline button-small">
+                          Enviar arquivo
+                          <input accept=".pdf,.jpg,.jpeg,.png,.webp" className="sr-only" onChange={(event) => void uploadTrailCertificate(event, assignment.trailItemId)} type="file" />
+                        </label>
+                      </div>
+                    )}
+                    {assignment.certificateUrl && <a className="text-button" href={assignment.certificateUrl} rel="noreferrer" target="_blank">Ver certificado enviado <ExternalLink size={14} /></a>}
+                  </div>
+                ))}
+                {academy.trailAssignments.filter((assignment) => assignment.studentId === session.user.uid).length === 0 && <p className="empty-state">Nenhum item na sua trilha ainda.</p>}
+              </section>
+            )}
           </div>
         ) : page === 'overview' ? (
           <div className="page-content">

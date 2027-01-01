@@ -7,6 +7,9 @@ import type {
   AnswerEvaluation,
   Evaluation,
   Submission,
+  TrailAssignment,
+  TrailItem,
+  TrailItemInput,
 } from '../../types/domain'
 import { createDemoSeed } from './seed'
 
@@ -81,7 +84,12 @@ export function loadAcademyState(): AcademyState {
     throw new Error('Versão ou formato dos dados locais incompatível. Os dados não foram sobrescritos.')
   }
   const parsed = state as AcademyState
-  return { ...parsed, profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [] }
+  return {
+    ...parsed,
+    profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [],
+    trailItems: Array.isArray(parsed.trailItems) ? parsed.trailItems : [],
+    trailAssignments: Array.isArray(parsed.trailAssignments) ? parsed.trailAssignments : [],
+  }
 }
 
 function updateState(updater: (state: AcademyState) => AcademyState): AcademyState {
@@ -448,6 +456,165 @@ export function deleteSubmission(submissionId: string, actorId: string): Academy
       submissionId,
     )
   })
+}
+
+export function createTrailItem(input: TrailItemInput, actorId: string, studentIds: string[]): AcademyState {
+  return updateState((state) => {
+    if (!input.title.trim()) throw new Error('Informe o título do item da trilha.')
+    if (input.kind === 'module') {
+      if (!input.moduleId || !state.modules.some((module) => module.id === input.moduleId)) {
+        throw new Error('Selecione um módulo válido da plataforma.')
+      }
+    } else if (input.kind !== 'course') {
+      throw new Error('Tipo de item da trilha inválido.')
+    }
+    const item: TrailItem = {
+      id: input.id ?? createId(),
+      kind: input.kind,
+      title: input.title.trim(),
+      provider: input.provider?.trim() || null,
+      url: input.url?.trim() || null,
+      moduleId: input.kind === 'module' ? input.moduleId ?? null : null,
+      position: Number.isFinite(input.position) ? input.position : 0,
+      createdAt: timestamp(),
+    }
+    const assignments = uniqueStudentIds(studentIds).map((studentId) => buildTrailAssignment(item, studentId))
+    return recordEvent(
+      { ...state, trailItems: [...state.trailItems, item], trailAssignments: [...state.trailAssignments, ...assignments] },
+      'trail_item_created',
+      actorId,
+      item.id,
+    )
+  })
+}
+
+export function assignTrailItem(trailItemId: string, actorId: string, studentIds: string[]): AcademyState {
+  return updateState((state) => {
+    const item = state.trailItems.find((candidate) => candidate.id === trailItemId)
+    if (!item) throw new Error('Este item da trilha não existe.')
+    const assignments = uniqueStudentIds(studentIds)
+      .filter((studentId) => !state.trailAssignments.some((entry) => entry.trailItemId === trailItemId && entry.studentId === studentId))
+      .map((studentId) => buildTrailAssignment(item, studentId))
+    if (assignments.length === 0) return state
+    return recordEvent(
+      { ...state, trailAssignments: [...state.trailAssignments, ...assignments] },
+      'trail_assigned',
+      actorId,
+      trailItemId,
+    )
+  })
+}
+
+export function unassignTrailAssignment(trailItemId: string, studentId: string, actorId: string): AcademyState {
+  return updateState((state) => {
+    if (!state.trailAssignments.some((entry) => entry.trailItemId === trailItemId && entry.studentId === studentId)) {
+      throw new Error('Este aluno não possui este item na trilha.')
+    }
+    return recordEvent(
+      {
+        ...state,
+        trailAssignments: state.trailAssignments.filter(
+          (entry) => !(entry.trailItemId === trailItemId && entry.studentId === studentId),
+        ),
+      },
+      'trail_unassigned',
+      actorId,
+      trailItemId,
+    )
+  })
+}
+
+export function submitTrailCertificate(
+  trailItemId: string,
+  studentId: string,
+  certificateUrl: string,
+  certificateName: string | null = null,
+): AcademyState {
+  return updateState((state) => {
+    const assignment = state.trailAssignments.find(
+      (entry) => entry.trailItemId === trailItemId && entry.studentId === studentId,
+    )
+    if (!assignment) throw new Error('Este item não está na sua trilha.')
+    if (assignment.kind !== 'course') throw new Error('Certificado é enviado apenas para cursos externos.')
+    if (!certificateUrl.trim()) throw new Error('Informe o link ou envie o arquivo do certificado.')
+    return recordEvent(
+      {
+        ...state,
+        trailAssignments: state.trailAssignments.map((entry) =>
+          entry.trailItemId === trailItemId && entry.studentId === studentId
+            ? {
+                ...entry,
+                status: 'submitted' as const,
+                certificateUrl: certificateUrl.trim(),
+                certificateName: certificateName?.trim() || null,
+                submittedAt: timestamp(),
+                reviewedAt: null,
+                reviewedBy: null,
+              }
+            : entry,
+        ),
+      },
+      'trail_certificate_submitted',
+      studentId,
+      trailItemId,
+    )
+  })
+}
+
+export function reviewTrailAssignment(
+  trailItemId: string,
+  studentId: string,
+  actorId: string,
+  completed: boolean,
+): AcademyState {
+  return updateState((state) => {
+    const assignment = state.trailAssignments.find(
+      (entry) => entry.trailItemId === trailItemId && entry.studentId === studentId,
+    )
+    if (!assignment) throw new Error('Este aluno não possui este item na trilha.')
+    return recordEvent(
+      {
+        ...state,
+        trailAssignments: state.trailAssignments.map((entry) =>
+          entry.trailItemId === trailItemId && entry.studentId === studentId
+            ? {
+                ...entry,
+                status: completed ? 'completed' as const : 'pending' as const,
+                reviewedAt: timestamp(),
+                reviewedBy: actorId,
+              }
+            : entry,
+        ),
+      },
+      'trail_reviewed',
+      actorId,
+      trailItemId,
+    )
+  })
+}
+
+function uniqueStudentIds(studentIds: string[]): string[] {
+  return [...new Set(studentIds.map((id) => id.trim()).filter(Boolean))]
+}
+
+function buildTrailAssignment(item: TrailItem, studentId: string): TrailAssignment {
+  return {
+    id: `${item.id}__${studentId}`,
+    trailItemId: item.id,
+    studentId,
+    kind: item.kind,
+    title: item.title,
+    provider: item.provider,
+    url: item.url,
+    moduleId: item.moduleId,
+    status: 'pending',
+    certificateUrl: null,
+    certificateName: null,
+    assignedAt: timestamp(),
+    submittedAt: null,
+    reviewedAt: null,
+    reviewedBy: null,
+  }
 }
 
 export function requestRevision(
