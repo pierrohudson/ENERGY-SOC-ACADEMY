@@ -16,7 +16,6 @@ import {
   Moon,
   Play,
   Plus,
-  ShieldCheck,
   Sun,
   Trash2,
   UserRound,
@@ -310,10 +309,6 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
           <img alt="Energy SOC Academy" className="brand-logo" src={academyLogo} />
           <button aria-label="Fechar menu" className="icon-button mobile-close" onClick={() => setMobileMenuOpen(false)}><X size={19} /></button>
         </div>
-        <div className="workspace-switcher">
-          <div className="workspace-avatar">ES</div>
-          <div className="workspace-copy"><span>ES Academy</span><small>Conectado ao Firebase</small></div>
-        </div>
         <div className="nav-caption">APRENDIZAGEM</div>
         <nav aria-label="Navegação principal" className="main-nav">
           {pages.filter((item) => !item.adminOnly || session?.profile.role === 'admin').map(({ id, label, icon: Icon }) => (
@@ -326,7 +321,6 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="demo-sidebar-note"><ShieldCheck size={16} /><span>Autorização validada<br />pelas Security Rules</span></div>
           {session && <div className="profile-card">
             <div className="profile-avatar">{session.profile.displayName.slice(0, 2).toLocaleUpperCase('pt-BR')}</div>
             <div className="profile-copy"><strong>{session.profile.displayName}</strong><span>{session.profile.role === 'admin' ? 'Administrador' : 'Aluno'} · Firebase Auth</span></div>
@@ -344,7 +338,6 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
           <button aria-label="Abrir menu" className="icon-button mobile-menu-button" onClick={() => setMobileMenuOpen(true)}><Menu size={21} /></button>
           <div className="breadcrumb"><span>Academy</span><span className="breadcrumb-separator">/</span><strong>{session ? activeLabel : 'Acesso Firebase'}</strong></div>
           <div className="topbar-actions">
-            <div className="demo-pill firebase-mode-pill"><span /> MODO FIREBASE</div>
             {session && <button className="icon-button" aria-label="Sair da conta" title="Sair da conta" disabled={busy} onClick={() => void logout()}><LogOut size={18} /></button>}
             <button
               aria-label={darkMode ? 'Ativar tema claro' : 'Ativar tema escuro'}
@@ -626,7 +619,6 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
           </div>
         )}
         <footer className="page-footer">
-          <span>Energy SOC Academy <span className="footer-dot">·</span> Firebase</span>
           {onLeave && <button className="reset-demo-button" onClick={() => void logout(true)}>Abrir demonstração local</button>}
         </footer>
       </main>
