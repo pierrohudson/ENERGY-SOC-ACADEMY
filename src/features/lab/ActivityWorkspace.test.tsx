@@ -16,7 +16,7 @@ const state: AcademyState = {
 
 const operations = {
   saveActivity: vi.fn(), createDraft: vi.fn(), startRevision: vi.fn(), saveDraftAnswers: vi.fn(),
-  evaluateSubmission: vi.fn(), requestRevision: vi.fn(), setActivityArchived: vi.fn(),
+  evaluateSubmission: vi.fn(), requestRevision: vi.fn(), updateEvaluation: vi.fn(), deleteEvaluation: vi.fn(), setActivityArchived: vi.fn(),
   deleteActivity: vi.fn().mockResolvedValue({ ...state, activities: [] }),
 }
 

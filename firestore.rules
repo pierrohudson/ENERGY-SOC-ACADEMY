@@ -403,7 +403,28 @@ service cloud.firestore {
           && (request.resource.data.status != 'revision_requested'
             || (request.resource.data.reviewFeedback is string
               && request.resource.data.reviewFeedback.size() > 0
-              && request.resource.data.reviewFeedback.size() <= 5000)));
+              && request.resource.data.reviewFeedback.size() <= 5000)))
+        || (isAdmin()
+          && resource.data.studentId == studentId
+          && resource.data.status in ['reviewed', 'revision_requested']
+          && request.resource.data.status in ['reviewed', 'revision_requested', 'submitted']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'reviewFeedback', 'reviewedAt', 'updatedAt'
+          ])
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.submittedAt == resource.data.submittedAt
+          && (request.resource.data.status == 'submitted'
+            ? (!existsAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)/evaluation/final)
+              && request.resource.data.reviewedAt == null
+              && request.resource.data.reviewFeedback == null)
+            : (request.resource.data.reviewedAt == request.time
+              && existsAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)/evaluation/final)
+              && getAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)/evaluation/final).data.revisionRequested
+                == (request.resource.data.status == 'revision_requested')
+              && (request.resource.data.status != 'revision_requested'
+                || (request.resource.data.reviewFeedback is string
+                  && request.resource.data.reviewFeedback.size() > 0
+                  && request.resource.data.reviewFeedback.size() <= 5000)))));
       allow delete: if false;
 
       match /evaluation/{evaluationId} {
@@ -412,7 +433,14 @@ service cloud.firestore {
           && evaluationId == 'final'
           && validEvaluation(studentId, submissionId, request.resource.data)
           && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status == 'submitted';
-        allow update, delete: if false;
+        allow update: if isAdmin()
+          && evaluationId == 'final'
+          && validEvaluation(studentId, submissionId, request.resource.data)
+          && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status in ['reviewed', 'revision_requested'];
+        allow delete: if isAdmin()
+          && evaluationId == 'final'
+          && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status in ['reviewed', 'revision_requested']
+          && getAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status == 'submitted';
 
         match /answers/{questionId} {
           allow read: if isAdmin() || hasActiveStudentProfile(studentId);
@@ -426,7 +454,20 @@ service cloud.firestore {
               questionId,
               request.resource.data
             );
-          allow update, delete: if false;
+          allow update: if isAdmin()
+            && evaluationId == 'final'
+            && existsAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)/evaluation/final)
+            && validAnswerEvaluation(
+              studentId,
+              get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.activityId,
+              get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.versionId,
+              questionId,
+              request.resource.data
+            );
+          allow delete: if isAdmin()
+            && evaluationId == 'final'
+            && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status in ['reviewed', 'revision_requested']
+            && getAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status == 'submitted';
         }
       }
 

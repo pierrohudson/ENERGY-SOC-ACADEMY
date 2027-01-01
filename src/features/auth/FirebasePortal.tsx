@@ -16,7 +16,6 @@ import {
   Moon,
   Play,
   Plus,
-  ShieldCheck,
   Sun,
   Trash2,
   UserRound,
@@ -310,10 +309,6 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
           <img alt="Energy SOC Academy" className="brand-logo" src={academyLogo} />
           <button aria-label="Fechar menu" className="icon-button mobile-close" onClick={() => setMobileMenuOpen(false)}><X size={19} /></button>
         </div>
-        <div className="workspace-switcher">
-          <div className="workspace-avatar">ES</div>
-          <div className="workspace-copy"><span>ES Academy</span><small>Conectado ao Firebase</small></div>
-        </div>
         <div className="nav-caption">APRENDIZAGEM</div>
         <nav aria-label="Navegação principal" className="main-nav">
           {pages.filter((item) => !item.adminOnly || session?.profile.role === 'admin').map(({ id, label, icon: Icon }) => (
@@ -326,10 +321,9 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="demo-sidebar-note"><ShieldCheck size={16} /><span>Autorização validada<br />pelas Security Rules</span></div>
           {session && <div className="profile-card">
             <div className="profile-avatar">{session.profile.displayName.slice(0, 2).toLocaleUpperCase('pt-BR')}</div>
-            <div className="profile-copy"><strong>{session.profile.displayName}</strong><span>{session.profile.role === 'admin' ? 'Administrador' : 'Aluno'} · Firebase Auth</span></div>
+            <div className="profile-copy"><strong>{session.profile.displayName}</strong><span>{session.profile.role === 'admin' ? 'Administrador' : 'Aluno'}</span></div>
           </div>}
           {onLeave && (
             <button className="button button-outline button-small" onClick={() => void logout(true)} disabled={busy}>
@@ -344,7 +338,6 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
           <button aria-label="Abrir menu" className="icon-button mobile-menu-button" onClick={() => setMobileMenuOpen(true)}><Menu size={21} /></button>
           <div className="breadcrumb"><span>Academy</span><span className="breadcrumb-separator">/</span><strong>{session ? activeLabel : 'Acesso Firebase'}</strong></div>
           <div className="topbar-actions">
-            <div className="demo-pill firebase-mode-pill"><span /> MODO FIREBASE</div>
             {session && <button className="icon-button" aria-label="Sair da conta" title="Sair da conta" disabled={busy} onClick={() => void logout()}><LogOut size={18} /></button>}
             <button
               aria-label={darkMode ? 'Ativar tema claro' : 'Ativar tema escuro'}
@@ -360,9 +353,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
         ) : !session ? (
           <div className="page-content firebase-login-wrap">
             <section className="panel firebase-login-panel">
-              <div className="eyebrow">ACESSO INDIVIDUAL · SEM CADASTRO PÚBLICO</div>
               <h1>Entrar na Academy</h1>
-              <p>Use a conta provisionada manualmente no Firebase Auth. O acesso depende de um perfil ativo autorizado no Firestore.</p>
               <form className="firebase-login-form" onSubmit={(event) => void submitLogin(event)}>
                 <label className="form-field">Usuário ou e-mail
                   <input autoComplete="username" onChange={(event) => setEmail(event.target.value)} required type="text" value={email} />
@@ -377,7 +368,6 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
                   <LogOut size={15} /> Encerrar sessão Firebase
                 </button>
               )}
-              <div className="placeholder-note"><ShieldCheck size={17} /> Falhas de configuração ou autorização não ativam a demonstração automaticamente.</div>
             </section>
           </div>
         ) : loadingData || (!academy && !error) || !repository ? (
@@ -439,18 +429,17 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
         ) : page === 'overview' ? (
           <div className="page-content">
             <div className="welcome-row">
-              <div><div className="eyebrow"><span className="eyebrow-line" /> PERFIL FIREBASE · {session.profile.role.toLocaleUpperCase('pt-BR')}</div>
-                <h1>Olá, {session.profile.displayName}<span className="accent">.</span></h1>
-                <p className="welcome-subtitle">Conteúdo e tentativas carregados com autorização do Firestore.</p></div>
+              <div>
+                <h1>Olá, {session.profile.displayName}<span className="accent">.</span></h1></div>
               <button className="button button-primary" onClick={() => setPage('activities')}>Abrir laboratório <ArrowRight size={16} /></button>
             </div>
             <section aria-label="Resumo da formação" className="stat-grid">
-              <StatCard label={role === 'student' ? 'ATIVIDADES DISPONÍVEIS' : 'ATIVIDADES CADASTRADAS'} value={String(role === 'student' ? academy.activities.filter((item) => item.published).length : academy.activities.length).padStart(2, '0')} detail="Firestore" icon={<Activity size={19} />} />
-              <StatCard label={role === 'student' ? 'AVALIAÇÕES' : 'AGUARDANDO CORREÇÃO'} value={String(role === 'student' ? reviewedCount : pendingCount).padStart(2, '0')} detail="Tentativas autorizadas" icon={<GraduationCap size={19} />} />
-              <StatCard label="MÉDIA DE DESEMPENHO" value={average} detail="Notas após correção manual" icon={<BookOpen size={19} />} />
+              <StatCard label={role === 'student' ? 'ATIVIDADES DISPONÍVEIS' : 'ATIVIDADES CADASTRADAS'} value={String(role === 'student' ? academy.activities.filter((item) => item.published).length : academy.activities.length).padStart(2, '0')} icon={<Activity size={19} />} />
+              <StatCard label={role === 'student' ? 'AVALIAÇÕES' : 'AGUARDANDO CORREÇÃO'} value={String(role === 'student' ? reviewedCount : pendingCount).padStart(2, '0')} icon={<GraduationCap size={19} />} />
+              <StatCard label="MÉDIA DE DESEMPENHO" value={average} icon={<BookOpen size={19} />} />
             </section>
             <section className="panel firebase-data-panel">
-              <div className="panel-heading"><div><div className="eyebrow">CONTEÚDO AUTORIZADO</div><h2>Módulos</h2></div><button className="text-button" onClick={() => setPage('modules')}>Ver módulos <ArrowRight size={15} /></button></div>
+              <div className="panel-heading"><div><h2>Módulos</h2></div><button className="text-button" onClick={() => setPage('modules')}>Ver módulos <ArrowRight size={15} /></button></div>
               {academy.modules.filter((module) => !module.archived).slice().sort((left, right) => left.position - right.position).map((module) => (
                 <button className="module-row module-row-open" key={module.id} onClick={() => openModule(module.id)} type="button">
                   <div className="module-number">{String(module.position).padStart(2, '0')}</div>
@@ -616,7 +605,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
         ) : (
           <div className="page-content">
             <div className="lab-heading"><div className="eyebrow">{session.profile.role === 'admin' ? 'VISÃO CONSOLIDADA' : 'HISTÓRICO INDIVIDUAL'}</div><h1>Desempenho</h1><p>{session.profile.role === 'admin' ? 'Indicadores e histórico das atividades carregadas para correção.' : 'Avaliações e tentativas vinculadas à conta ativa.'}</p></div>
-            {session.profile.role === 'admin' && <section aria-label="Indicadores consolidados" className="stat-grid"><StatCard label="ALUNOS ATIVOS" value={String(profiles.filter((profile) => profile.active).length).padStart(2, '0')} detail="Perfis Firestore" icon={<UserRound size={19} />} /><StatCard label="TENTATIVAS" value={String(academy.submissions.length).padStart(2, '0')} detail="Histórico carregado" icon={<Activity size={19} />} /><StatCard label="AGUARDANDO CORREÇÃO" value={String(pendingCount).padStart(2, '0')} detail="Fila autorizada" icon={<GraduationCap size={19} />} /><StatCard label="MÉDIA DAS AVALIAÇÕES" value={average} detail="Notas registradas" icon={<BookOpen size={19} />} /></section>}
+            {session.profile.role === 'admin' && <section aria-label="Indicadores consolidados" className="stat-grid"><StatCard label="ALUNOS ATIVOS" value={String(profiles.filter((profile) => profile.active).length).padStart(2, '0')} icon={<UserRound size={19} />} /><StatCard label="TENTATIVAS" value={String(academy.submissions.length).padStart(2, '0')} icon={<Activity size={19} />} /><StatCard label="AGUARDANDO CORREÇÃO" value={String(pendingCount).padStart(2, '0')} icon={<GraduationCap size={19} />} /><StatCard label="MÉDIA DAS AVALIAÇÕES" value={average} icon={<BookOpen size={19} />} /></section>}
             {session.profile.role === 'admin' && <button className="button button-outline button-small" onClick={() => void loadProfiles()}>Atualizar indicadores de alunos</button>}
             <section className="panel firebase-data-panel">
               {academy.submissions.slice().sort((left, right) => (right.submittedAt ?? right.createdAt).localeCompare(left.submittedAt ?? left.createdAt)).map((submission) => {
@@ -629,7 +618,6 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
           </div>
         )}
         <footer className="page-footer">
-          <span>Energy SOC Academy <span className="footer-dot">·</span> Firebase</span>
           {onLeave && <button className="reset-demo-button" onClick={() => void logout(true)}>Abrir demonstração local</button>}
         </footer>
       </main>
@@ -683,6 +671,6 @@ function statusLabelForPortal(status: import('../../types/domain').Submission['s
   return { draft: 'Rascunho', submitted: 'Aguardando correção', reviewed: 'Corrigida', revision_requested: 'Revisão solicitada' }[status]
 }
 
-function StatCard({ label, value, detail, icon }: { label: string; value: string; detail: string; icon: React.ReactNode }) {
-  return <article className="stat-card"><div className="stat-top"><span className="stat-icon">{icon}</span><span className="stat-badge">FIREBASE</span></div><div className="stat-label">{label}</div><div className="stat-value">{value}</div><div className="stat-detail">{detail}</div></article>
+function StatCard({ label, value, icon }: { label: string; value: string; icon: React.ReactNode }) {
+  return <article className="stat-card"><div className="stat-top"><span className="stat-icon">{icon}</span></div><div className="stat-label">{label}</div><div className="stat-value">{value}</div></article>
 }
