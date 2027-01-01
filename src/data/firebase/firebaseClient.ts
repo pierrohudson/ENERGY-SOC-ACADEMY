@@ -36,6 +36,16 @@ export async function uploadModuleResourceFile(moduleId: string, file: File | Bl
   return getDownloadURL(fileRef)
 }
 
+export async function uploadTrailCertificateFile(studentId: string, trailItemId: string, file: File | Blob, storageOverride?: FirebaseStorage): Promise<string> {
+  const storage = storageOverride ?? getFirebaseClient().storage
+  const fileName = file instanceof File ? file.name : 'certificado'
+  const path = `students/${studentId}/trail/${trailItemId}/${crypto.randomUUID()}-${sanitizeStorageFileName(fileName)}`
+  const fileRef = ref(storage, path)
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  await uploadBytes(fileRef, bytes, { contentType: file.type || undefined })
+  return getDownloadURL(fileRef)
+}
+
 export function getSyntheticStudentEmail(username: string): string {
   return `${username.trim().toLowerCase()}@energy-soc-academy.invalid`
 }

@@ -12,6 +12,11 @@ import {
   updateEvaluation,
   deleteEvaluation,
   deleteSubmission,
+  createTrailItem,
+  assignTrailItem,
+  unassignTrailAssignment,
+  submitTrailCertificate,
+  reviewTrailAssignment,
 } from '../../data/demo/localAcademy'
 import type { AcademyState, UserRole } from '../../types/domain'
 
@@ -34,6 +39,13 @@ const demoOperations: AcademyOperations = {
     updateEvaluation(submissionId, actorId, answers, feedback, revisionRequested),
   deleteEvaluation: (submissionId, actorId) => deleteEvaluation(submissionId, actorId),
   deleteSubmission: (submissionId, actorId) => deleteSubmission(submissionId, actorId),
+  createTrailItem: (input, actorId, studentIds) => createTrailItem(input, actorId, studentIds),
+  assignTrailItem: (trailItemId, actorId, studentIds) => assignTrailItem(trailItemId, actorId, studentIds),
+  unassignTrailAssignment: (trailItemId, studentId, actorId) => unassignTrailAssignment(trailItemId, studentId, actorId),
+  submitTrailCertificate: (trailItemId, studentId, certificateUrl, certificateName) =>
+    submitTrailCertificate(trailItemId, studentId, certificateUrl, certificateName),
+  reviewTrailAssignment: (trailItemId, studentId, actorId, completed) =>
+    reviewTrailAssignment(trailItemId, studentId, actorId, completed),
 }
 
 export default function DemoActivityWorkspace({

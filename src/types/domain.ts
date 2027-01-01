@@ -121,9 +121,56 @@ export interface AcademyEvent {
     | 'evaluation_deleted'
     | 'submission_deleted'
     | 'revision_requested'
+    | 'trail_item_created'
+    | 'trail_assigned'
+    | 'trail_certificate_submitted'
+    | 'trail_reviewed'
+    | 'trail_unassigned'
   actorId: string
   entityId: string
   occurredAt: string
+}
+
+export type TrailItemKind = 'course' | 'module'
+export type TrailAssignmentStatus = 'pending' | 'submitted' | 'completed'
+
+export interface TrailItem {
+  id: string
+  kind: TrailItemKind
+  title: string
+  provider: string | null
+  url: string | null
+  moduleId: string | null
+  position: number
+  createdAt: string
+}
+
+export interface TrailItemInput {
+  id?: string
+  kind: TrailItemKind
+  title: string
+  provider?: string
+  url?: string
+  moduleId?: string
+  position: number
+}
+
+export interface TrailAssignment {
+  id: string
+  trailItemId: string
+  studentId: string
+  kind: TrailItemKind
+  title: string
+  provider: string | null
+  url: string | null
+  moduleId: string | null
+  status: TrailAssignmentStatus
+  certificateUrl: string | null
+  certificateName: string | null
+  assignedAt: string
+  submittedAt: string | null
+  reviewedAt: string | null
+  reviewedBy: string | null
 }
 
 export interface AcademyState {
@@ -133,6 +180,8 @@ export interface AcademyState {
   profiles: Profile[]
   submissions: Submission[]
   evaluations: Evaluation[]
+  trailItems: TrailItem[]
+  trailAssignments: TrailAssignment[]
   events: AcademyEvent[]
 }
 

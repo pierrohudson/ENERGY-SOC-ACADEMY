@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -25,6 +26,9 @@ import type {
   LearningModule,
   Profile,
   Submission,
+  TrailAssignment,
+  TrailItem,
+  TrailItemInput,
 } from '../../types/domain'
 import type { AcademyOperations, AcademyRepository } from '../repositories/academyRepository'
 import type { FirestoreAnswerKeyDocument } from './firestoreModel'
@@ -154,6 +158,79 @@ function mapModuleResources(value: unknown): ModuleResource[] {
     resources.push({ id, title, kind, url, ...(description ? { description } : {}) })
   }
   return resources
+}
+
+function optionalString(data: Record<string, unknown>, key: string, label: string): string | null {
+  const value = data[key]
+  if (value === null || value === undefined) return null
+  if (typeof value !== 'string') throw new Error(`O campo ${label}.${key} deve ser texto ou nulo.`)
+  return value
+}
+
+function mapTrailItem(id: string, value: unknown): TrailItem {
+  const data = record(value, `trailItems/${id}`)
+  const kind = data.kind
+  if (kind !== 'course' && kind !== 'module') throw new Error(`O item da trilha ${id} possui tipo inválido.`)
+  return {
+    id,
+    kind,
+    title: stringField(data, 'title', `trailItems/${id}`),
+    provider: optionalString(data, 'provider', `trailItems/${id}`),
+    url: optionalString(data, 'url', `trailItems/${id}`),
+    moduleId: optionalString(data, 'moduleId', `trailItems/${id}`),
+    position: numberField(data, 'position', `trailItems/${id}`),
+    createdAt: timestampField(data, 'createdAt', `trailItems/${id}`),
+  }
+}
+
+function mapTrailAssignment(id: string, value: unknown): TrailAssignment {
+  const data = record(value, `trail/${id}`)
+  const kind = data.kind
+  if (kind !== 'course' && kind !== 'module') throw new Error(`A atribuição ${id} possui tipo inválido.`)
+  const status = data.status
+  if (status !== 'pending' && status !== 'submitted' && status !== 'completed') {
+    throw new Error(`A atribuição ${id} possui status inválido.`)
+  }
+  return {
+    id,
+    trailItemId: stringField(data, 'trailItemId', `trail/${id}`),
+    studentId: stringField(data, 'studentId', `trail/${id}`),
+    kind,
+    title: stringField(data, 'title', `trail/${id}`),
+    provider: optionalString(data, 'provider', `trail/${id}`),
+    url: optionalString(data, 'url', `trail/${id}`),
+    moduleId: optionalString(data, 'moduleId', `trail/${id}`),
+    status,
+    certificateUrl: optionalString(data, 'certificateUrl', `trail/${id}`),
+    certificateName: optionalString(data, 'certificateName', `trail/${id}`),
+    assignedAt: timestampField(data, 'assignedAt', `trail/${id}`),
+    submittedAt: optionalTimestamp(data, 'submittedAt', `trail/${id}`),
+    reviewedAt: optionalTimestamp(data, 'reviewedAt', `trail/${id}`),
+    reviewedBy: optionalString(data, 'reviewedBy', `trail/${id}`),
+  }
+}
+
+function uniqueStudentIds(studentIds: string[]): string[] {
+  return [...new Set(studentIds.map((id) => id.trim()).filter(Boolean))]
+}
+
+function trailAssignmentDocument(item: TrailItem, studentId: string): Record<string, unknown> {
+  return {
+    trailItemId: item.id,
+    studentId,
+    kind: item.kind,
+    title: item.title,
+    provider: item.provider,
+    url: item.url,
+    moduleId: item.moduleId,
+    status: 'pending',
+    certificateUrl: null,
+    certificateName: null,
+    assignedAt: serverTimestamp(),
+    submittedAt: null,
+    reviewedAt: null,
+    reviewedBy: null,
+  }
 }
 
 function mapVersion(
@@ -453,6 +530,20 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
         } as Profile
       })
       : []
+    const trailItems = this.role === 'admin'
+      ? (await getDocs(collection(firestore, 'trailItems'))).docs.map((item) => mapTrailItem(item.id, item.data()))
+      : []
+    const trailAssignmentSnapshots = this.role === 'admin'
+      ? await Promise.all(
+        (await getDocs(query(collection(firestore, 'profiles'), where('role', '==', 'student')))).docs.map(
+          (profile) => getDocs(collection(firestore, 'students', profile.id, 'trail')),
+        ),
+      )
+      : [await getDocs(collection(firestore, 'students', this.uid, 'trail'))]
+    const trailAssignments = trailAssignmentSnapshots
+      .flatMap((snapshot) => snapshot.docs)
+      .map((item) => mapTrailAssignment(item.id, item.data()))
+      .sort((left, right) => left.assignedAt.localeCompare(right.assignedAt))
     return {
       schemaVersion: 1,
       modules,
@@ -460,6 +551,8 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
       profiles,
       submissions,
       evaluations: evaluations.filter((item): item is Evaluation => item !== null),
+      trailItems,
+      trailAssignments,
       events: [],
     }
   }
@@ -912,6 +1005,115 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     }
     batch.delete(doc(firestore, 'students', submission.studentId, 'submissions', submission.id))
     await batch.commit()
+    return this.load()
+  }
+
+  async createTrailItem(input: TrailItemInput, actorId: string, studentIds: string[]): Promise<AcademyState> {
+    if (actorId !== this.uid || this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode criar itens da trilha.')
+    if (!input.title.trim()) throw new Error('Informe o título do item da trilha.')
+    if (input.kind === 'module' && !input.moduleId) throw new Error('Selecione um módulo válido da plataforma.')
+    const state = await this.load()
+    if (input.kind === 'module' && !state.modules.some((module) => module.id === input.moduleId)) {
+      throw new Error('Selecione um módulo válido da plataforma.')
+    }
+    const { firestore } = getFirebaseClient()
+    const itemId = input.id ?? crypto.randomUUID()
+    const item: TrailItem = {
+      id: itemId,
+      kind: input.kind,
+      title: input.title.trim(),
+      provider: input.provider?.trim() || null,
+      url: input.url?.trim() || null,
+      moduleId: input.kind === 'module' ? input.moduleId ?? null : null,
+      position: Number.isFinite(input.position) ? input.position : 0,
+      createdAt: new Date().toISOString(),
+    }
+    const batch = writeBatch(firestore)
+    batch.set(doc(firestore, 'trailItems', itemId), {
+      kind: item.kind,
+      title: item.title,
+      provider: item.provider,
+      url: item.url,
+      moduleId: item.moduleId,
+      position: item.position,
+      createdAt: serverTimestamp(),
+    })
+    for (const studentId of uniqueStudentIds(studentIds)) {
+      batch.set(doc(firestore, 'students', studentId, 'trail', itemId), trailAssignmentDocument(item, studentId))
+    }
+    await batch.commit()
+    return this.load()
+  }
+
+  async assignTrailItem(trailItemId: string, actorId: string, studentIds: string[]): Promise<AcademyState> {
+    if (actorId !== this.uid || this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode atribuir itens da trilha.')
+    const state = await this.load()
+    const item = state.trailItems.find((candidate) => candidate.id === trailItemId)
+    if (!item) throw new Error('Este item da trilha não existe.')
+    const existing = new Set(state.trailAssignments.filter((entry) => entry.trailItemId === trailItemId).map((entry) => entry.studentId))
+    const targets = uniqueStudentIds(studentIds).filter((studentId) => !existing.has(studentId))
+    if (targets.length === 0) return state
+    const { firestore } = getFirebaseClient()
+    const batch = writeBatch(firestore)
+    for (const studentId of targets) {
+      batch.set(doc(firestore, 'students', studentId, 'trail', trailItemId), trailAssignmentDocument(item, studentId))
+    }
+    await batch.commit()
+    return this.load()
+  }
+
+  async unassignTrailAssignment(trailItemId: string, studentId: string, actorId: string): Promise<AcademyState> {
+    if (actorId !== this.uid || this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode remover itens da trilha.')
+    const state = await this.load()
+    if (!state.trailAssignments.some((entry) => entry.trailItemId === trailItemId && entry.studentId === studentId)) {
+      throw new Error('Este aluno não possui este item na trilha.')
+    }
+    const { firestore } = getFirebaseClient()
+    await deleteDoc(doc(firestore, 'students', studentId, 'trail', trailItemId))
+    return this.load()
+  }
+
+  async submitTrailCertificate(
+    trailItemId: string,
+    studentId: string,
+    certificateUrl: string,
+    certificateName: string | null = null,
+  ): Promise<AcademyState> {
+    if (studentId !== this.uid || this.role !== 'student') throw new Error('Somente o aluno pode enviar o certificado.')
+    if (!certificateUrl.trim()) throw new Error('Informe o link ou envie o arquivo do certificado.')
+    const state = await this.load()
+    const assignment = state.trailAssignments.find((entry) => entry.trailItemId === trailItemId && entry.studentId === studentId)
+    if (!assignment) throw new Error('Este item não está na sua trilha.')
+    if (assignment.kind !== 'course') throw new Error('Certificado é enviado apenas para cursos externos.')
+    const { firestore } = getFirebaseClient()
+    await updateDoc(doc(firestore, 'students', studentId, 'trail', trailItemId), {
+      status: 'submitted',
+      certificateUrl: certificateUrl.trim(),
+      certificateName: certificateName?.trim() || null,
+      submittedAt: serverTimestamp(),
+      reviewedAt: null,
+      reviewedBy: null,
+    })
+    return this.load()
+  }
+
+  async reviewTrailAssignment(
+    trailItemId: string,
+    studentId: string,
+    actorId: string,
+    completed: boolean,
+  ): Promise<AcademyState> {
+    if (actorId !== this.uid || this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode revisar a trilha.')
+    const state = await this.load()
+    if (!state.trailAssignments.some((entry) => entry.trailItemId === trailItemId && entry.studentId === studentId)) {
+      throw new Error('Este aluno não possui este item na trilha.')
+    }
+    const { firestore } = getFirebaseClient()
+    await updateDoc(doc(firestore, 'students', studentId, 'trail', trailItemId), {
+      status: completed ? 'completed' : 'pending',
+      reviewedAt: serverTimestamp(),
+      reviewedBy: actorId,
+    })
     return this.load()
   }
 

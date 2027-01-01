@@ -1,5 +1,11 @@
 # Changelog
 
+## Trilha de aprendizado por aluno
+
+- Nova página "Trilha": o admin adiciona cursos externos (com link e fornecedor) ou módulos da plataforma, escolhendo todos os alunos ativos ou apenas alguns.
+- O aluno envia o certificado por link ou upload de arquivo (Storage em `students/{uid}/trail/{itemId}/…`); o admin marca como concluído ou desmarca, e pode remover o aluno da trilha.
+- Novas operações `createTrailItem`, `assignTrailItem`, `unassignTrailAssignment`, `submitTrailCertificate` e `reviewTrailAssignment` no repositório local e Firebase; `firestore.rules` protege `trailItems` e `students/{uid}/trail` (aluno só envia certificado; admin revisa). As Rules precisam ser publicadas manualmente no Firebase Console.
+
 ## Exclusão de tentativa enviada
 
 - Admin pode excluir uma tentativa enviada na tela Desempenho (com confirmação), removendo também a avaliação, se houver — tentativas erradas não derrubam mais a média do aluno.

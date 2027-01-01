@@ -11,12 +11,13 @@ const state: AcademyState = {
     description: 'Descrição', context: 'Contexto', published: true, updatedAt: '2025-01-01T00:00:00.000Z',
     logs: [], questions: [{ id: 'q1', prompt: 'Pergunta?', points: 10, criteria: [] }],
   }],
-  profiles: [], submissions: [], evaluations: [], events: [],
+  profiles: [], submissions: [], evaluations: [], trailItems: [], trailAssignments: [], events: [],
 }
 
 const operations = {
   saveActivity: vi.fn(), createDraft: vi.fn(), startRevision: vi.fn(), saveDraftAnswers: vi.fn(),
   evaluateSubmission: vi.fn(), requestRevision: vi.fn(), updateEvaluation: vi.fn(), deleteEvaluation: vi.fn(), deleteSubmission: vi.fn(), setActivityArchived: vi.fn(),
+  createTrailItem: vi.fn(), assignTrailItem: vi.fn(), unassignTrailAssignment: vi.fn(), submitTrailCertificate: vi.fn(), reviewTrailAssignment: vi.fn(),
   deleteActivity: vi.fn().mockResolvedValue({ ...state, activities: [] }),
 }
 
