@@ -429,9 +429,8 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
         ) : page === 'overview' ? (
           <div className="page-content">
             <div className="welcome-row">
-              <div><div className="eyebrow"><span className="eyebrow-line" /> PERFIL FIREBASE · {session.profile.role.toLocaleUpperCase('pt-BR')}</div>
-                <h1>Olá, {session.profile.displayName}<span className="accent">.</span></h1>
-                <p className="welcome-subtitle">Conteúdo e tentativas carregados com autorização do Firestore.</p></div>
+              <div>
+                <h1>Olá, {session.profile.displayName}<span className="accent">.</span></h1></div>
               <button className="button button-primary" onClick={() => setPage('activities')}>Abrir laboratório <ArrowRight size={16} /></button>
             </div>
             <section aria-label="Resumo da formação" className="stat-grid">
