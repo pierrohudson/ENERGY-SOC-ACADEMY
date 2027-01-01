@@ -769,6 +769,27 @@ suite('Firestore Security Rules', () => {
     await assertSucceeds(deleteBatch.commit())
   })
 
+  it('allows the admin to delete a graded submission with its evaluation', async () => {
+    const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
+    const evaluation = doc(adminDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1', 'evaluation', 'final')
+    const answer = doc(evaluation, 'answers', 'demo-question-1')
+    const submissionRef = doc(adminDb, 'students', STUDENT_A, 'submissions', 'demo-activity-a__1')
+    const batch = writeBatch(adminDb)
+    batch.set(evaluation, {
+      score: 8, totalPoints: 10, feedback: 'Avaliação fictícia.', answerCount: 1,
+      revisionRequested: false, evaluatedAt: serverTimestamp(),
+    })
+    batch.set(answer, { awardedPoints: 8, feedback: 'Análise consistente.', evaluatedAt: serverTimestamp() })
+    batch.update(submissionRef, { status: 'reviewed', reviewFeedback: null, reviewedAt: serverTimestamp(), updatedAt: serverTimestamp() })
+    await assertSucceeds(batch.commit())
+
+    const deleteBatch = writeBatch(adminDb)
+    deleteBatch.delete(answer)
+    deleteBatch.delete(evaluation)
+    deleteBatch.delete(submissionRef)
+    await assertSucceeds(deleteBatch.commit())
+  })
+
   it('requires an evaluated revision request before linking a new immutable attempt', async () => {
     const adminDb = environment.authenticatedContext(ADMIN_UID).firestore()
     const studentDb = environment.authenticatedContext(STUDENT_A).firestore()

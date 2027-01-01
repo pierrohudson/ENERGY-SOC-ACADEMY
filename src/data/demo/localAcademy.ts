@@ -433,6 +433,23 @@ export function deleteEvaluation(submissionId: string, actorId: string): Academy
   })
 }
 
+export function deleteSubmission(submissionId: string, actorId: string): AcademyState {
+  return updateState((state) => {
+    const submission = state.submissions.find((item) => item.id === submissionId)
+    if (!submission) throw new Error('Esta tentativa não existe.')
+    return recordEvent(
+      {
+        ...state,
+        submissions: state.submissions.filter((item) => item.id !== submissionId),
+        evaluations: state.evaluations.filter((item) => item.submissionId !== submissionId),
+      },
+      'submission_deleted',
+      actorId,
+      submissionId,
+    )
+  })
+}
+
 export function requestRevision(
   submissionId: string,
   actorId: string,

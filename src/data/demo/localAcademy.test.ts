@@ -11,6 +11,7 @@ import {
   submitDraft,
   updateEvaluation,
   deleteEvaluation,
+  deleteSubmission,
 } from './localAcademy'
 
 const STUDENT = 'demo-student'
@@ -141,6 +142,22 @@ describe('local demonstration repository', () => {
     expect(deleted.evaluations.some((item) => item.submissionId === draft.id)).toBe(false)
     expect(deleted.submissions.find((item) => item.id === draft.id)?.status).toBe('submitted')
     expect(() => deleteEvaluation(draft.id, INSTRUCTOR)).toThrow(/ainda não foi corrigida/)
+  })
+
+  it('deletes a submitted attempt together with its evaluation', () => {
+    const activity = loadAcademyState().activities[0]
+    const draft = createDraft(activity.id, STUDENT).submissions[0]
+    answerEveryQuestion(draft.id)
+    const scoring = activity.questions.map((question) => ({
+      questionId: question.id,
+      awardedPoints: question.points,
+      feedback: 'Critério atendido.',
+    }))
+    evaluateSubmission(draft.id, INSTRUCTOR, scoring, 'Boa análise.')
+    const deleted = deleteSubmission(draft.id, INSTRUCTOR)
+    expect(deleted.submissions.some((item) => item.id === draft.id)).toBe(false)
+    expect(deleted.evaluations.some((item) => item.submissionId === draft.id)).toBe(false)
+    expect(() => deleteSubmission(draft.id, INSTRUCTOR)).toThrow(/não existe/)
   })
 
   it('creates a new immutable attempt when the instructor requests a revision', () => {

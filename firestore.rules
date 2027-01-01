@@ -425,7 +425,8 @@ service cloud.firestore {
                 || (request.resource.data.reviewFeedback is string
                   && request.resource.data.reviewFeedback.size() > 0
                   && request.resource.data.reviewFeedback.size() <= 5000)))));
-      allow delete: if false;
+      allow delete: if isAdmin()
+        && !existsAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)/evaluation/final);
 
       match /evaluation/{evaluationId} {
         allow read: if isAdmin() || hasActiveStudentProfile(studentId);
@@ -439,8 +440,9 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status in ['reviewed', 'revision_requested'];
         allow delete: if isAdmin()
           && evaluationId == 'final'
-          && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status in ['reviewed', 'revision_requested']
-          && getAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status == 'submitted';
+          && (!existsAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId))
+            || (get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status in ['reviewed', 'revision_requested']
+              && getAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status == 'submitted'));
 
         match /answers/{questionId} {
           allow read: if isAdmin() || hasActiveStudentProfile(studentId);
@@ -466,8 +468,9 @@ service cloud.firestore {
             );
           allow delete: if isAdmin()
             && evaluationId == 'final'
-            && get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status in ['reviewed', 'revision_requested']
-            && getAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status == 'submitted';
+            && (!existsAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId))
+              || (get(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status in ['reviewed', 'revision_requested']
+                && getAfter(/databases/$(database)/documents/students/$(studentId)/submissions/$(submissionId)).data.status == 'submitted'));
         }
       }
 
