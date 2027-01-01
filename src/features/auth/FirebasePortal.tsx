@@ -453,7 +453,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
           </div>
         ) : page === 'modules' ? (
           <div className="page-content">
-            <div className="lab-heading"><div className="eyebrow">FIRESTORE · CONTEÚDO</div><h1>Módulos</h1><p>Módulos visíveis conforme o perfil ativo e as regras de acesso.</p></div>
+            <div className="lab-heading"><h1>Módulos</h1></div>
             {selectedModule ? (
               <div className="module-detail">
                 <button className="text-button module-back" onClick={() => setSelectedModuleId(null)} type="button"><ArrowLeft size={15} /> Todos os módulos</button>
@@ -579,8 +579,6 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
                   <div className="module-number">{String(module.position).padStart(2, '0')}</div>
                   <button className="module-info module-info-open" onClick={() => setSelectedModuleId(module.id)} type="button">
                     <strong>{module.title}</strong>
-                    <span>{module.description}</span>
-                    {(module.resources?.length ?? 0) > 0 && <span className="module-resource-count">{module.resources!.length} {module.resources!.length === 1 ? 'recurso' : 'recursos'}</span>}
                   </button>
                   <div className="module-status">{module.archived ? 'Arquivado' : module.published ? 'Disponível' : 'Rascunho'}</div>
                   {session.profile.role === 'admin' && <>

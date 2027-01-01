@@ -211,9 +211,9 @@ h1, h2, h3, p { margin-top: 0; }
 .module-detail-header { display: flex; gap: 16px; align-items: flex-start; }
 .module-number-large { width: 44px; height: 44px; font-size: 13px; }
 .module-detail-title { flex: 1; min-width: 0; }
-.module-detail-title h2 { margin: 6px 0 6px; color: var(--text-strong); font-family: Manrope, sans-serif; font-size: 22px; letter-spacing: -.5px; }
-.module-detail-title p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
-.module-detail-meta { margin-top: 8px !important; color: var(--accent-deep); font-weight: 600; }
+.module-detail-title h2 { margin: 8px 0 10px; color: var(--text-strong); font-family: Manrope, sans-serif; font-size: 28px; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
+.module-detail-title p { margin: 0; color: var(--text); font-size: 15px; line-height: 1.7; max-width: 72ch; }
+.module-detail-meta { margin-top: 12px !important; color: var(--accent-deep); font-size: 13px; font-weight: 600; }
 .module-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .module-detail-nav { display: flex; justify-content: space-between; gap: 12px; }
 .module-detail-nav .button { max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
