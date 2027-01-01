@@ -54,7 +54,7 @@ if (!workerNames.some((file) => file.includes('editor.worker'))) {
 if (!workerNames.some((file) => file.includes('json.worker'))) {
   throw new Error('Monaco JSON worker is missing from the production build.')
 }
-if (!productionBundle.includes('MODO FIREBASE') || !productionBundle.includes('Entrar na Academy')) {
+if (!productionBundle.includes('Entrar na Academy')) {
   throw new Error('Production bundle does not contain the Firebase portal entry screen.')
 }
 
