@@ -464,6 +464,7 @@ h1, h2, h3, p { margin-top: 0; }
 .trail-student-picker { display: grid; gap: 6px; margin-top: 10px; }
 .trail-filter-field { width: 220px; }
 .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); cursor: pointer; }
+.checkbox-row input[type="radio"], .checkbox-row input[type="checkbox"] { width: auto; min-width: 0; padding: 0; flex: 0 0 auto; accent-color: var(--accent); }
 fieldset.form-field { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; display: grid; gap: 8px; }
 fieldset.form-field legend { padding: 0 6px; font-size: 13px; font-weight: 700; color: var(--text-strong); }
 .lab-safety-note { display: flex; align-items: center; gap: 7px; margin-top: 13px; color: var(--muted); font-size: 9px; }
