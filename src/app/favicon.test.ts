@@ -33,7 +33,7 @@ describe('site favicon', () => {
 
   it('references the favicon through Vite base URL for GitHub Pages', () => {
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8')
-    expect(html).toContain('href="%BASE_URL%favicon.svg"')
-    expect(html).toContain('type="image/svg+xml"')
+    expect(html).toContain('href="%BASE_URL%energy-soc-academy-symbol.png"')
+    expect(html).toContain('type="image/png"')
   })
 })
