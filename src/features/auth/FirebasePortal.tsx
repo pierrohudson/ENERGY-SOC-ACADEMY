@@ -360,9 +360,7 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
         ) : !session ? (
           <div className="page-content firebase-login-wrap">
             <section className="panel firebase-login-panel">
-              <div className="eyebrow">ACESSO INDIVIDUAL · SEM CADASTRO PÚBLICO</div>
               <h1>Entrar na Academy</h1>
-              <p>Use a conta provisionada manualmente no Firebase Auth. O acesso depende de um perfil ativo autorizado no Firestore.</p>
               <form className="firebase-login-form" onSubmit={(event) => void submitLogin(event)}>
                 <label className="form-field">Usuário ou e-mail
                   <input autoComplete="username" onChange={(event) => setEmail(event.target.value)} required type="text" value={email} />
@@ -377,7 +375,6 @@ export default function FirebasePortal({ onLeave }: { onLeave?: () => void } = {
                   <LogOut size={15} /> Encerrar sessão Firebase
                 </button>
               )}
-              <div className="placeholder-note"><ShieldCheck size={17} /> Falhas de configuração ou autorização não ativam a demonstração automaticamente.</div>
             </section>
           </div>
         ) : loadingData || (!academy && !error) || !repository ? (
