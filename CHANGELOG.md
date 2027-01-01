@@ -1,5 +1,10 @@
 # Changelog
 
+## Exclusão de tentativa enviada
+
+- Admin pode excluir uma tentativa enviada na tela Desempenho (com confirmação), removendo também a avaliação, se houver — tentativas erradas não derrubam mais a média do aluno.
+- Nova operação `deleteSubmission` no repositório local e Firebase; `firestore.rules` permite o admin excluir a submissão junto com `evaluation/final` e `answers` no mesmo batch. As Rules precisam ser publicadas manualmente no Firebase Console.
+
 ## Edição e exclusão de avaliação após o envio
 
 - Instrutor pode editar nota e comentários (por questão e gerais) de uma tentativa já corrigida, solicitar nova tentativa a partir da correção existente ou excluir a avaliação, devolvendo a tentativa à fila de correção.

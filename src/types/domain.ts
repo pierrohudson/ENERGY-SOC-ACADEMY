@@ -119,6 +119,7 @@ export interface AcademyEvent {
     | 'evaluation_created'
     | 'evaluation_updated'
     | 'evaluation_deleted'
+    | 'submission_deleted'
     | 'revision_requested'
   actorId: string
   entityId: string

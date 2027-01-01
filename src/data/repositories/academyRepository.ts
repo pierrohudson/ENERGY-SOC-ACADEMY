@@ -56,6 +56,7 @@ export interface AcademyOperations {
     revisionRequested?: boolean,
   ): AcademyState | Promise<AcademyState>
   deleteEvaluation(submissionId: string, actorId: string, studentId?: string): AcademyState | Promise<AcademyState>
+  deleteSubmission(submissionId: string, actorId: string, studentId?: string): AcademyState | Promise<AcademyState>
   setActivityArchived?(activityId: string, archived: boolean): Promise<AcademyState>
   deleteActivity?(activityId: string): Promise<AcademyState>
 }

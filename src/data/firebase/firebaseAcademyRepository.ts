@@ -886,6 +886,35 @@ export class FirebaseAcademyRepository implements AcademyRepository, AcademyOper
     return this.load()
   }
 
+  async deleteSubmission(
+    submissionId: string,
+    actorId: string,
+    studentId?: string,
+  ): Promise<AcademyState> {
+    if (actorId !== this.uid || this.role !== 'admin') throw new Error('Somente o perfil admin ativo pode excluir tentativas.')
+    const state = await this.load()
+    const submission = state.submissions.find((item) => item.id === submissionId && (studentId === undefined || item.studentId === studentId))
+    if (!submission) throw new Error('Esta tentativa não existe.')
+    const evaluation = state.evaluations.find((item) => item.submissionId === submissionId && item.studentId === submission.studentId)
+    const { firestore } = getFirebaseClient()
+    const evaluationRef = doc(
+      firestore,
+      'students', submission.studentId,
+      'submissions', submission.id,
+      'evaluation', 'final',
+    )
+    const batch = writeBatch(firestore)
+    if (evaluation) {
+      for (const answer of evaluation.answers) {
+        batch.delete(doc(evaluationRef, 'answers', answer.questionId))
+      }
+      batch.delete(evaluationRef)
+    }
+    batch.delete(doc(firestore, 'students', submission.studentId, 'submissions', submission.id))
+    await batch.commit()
+    return this.load()
+  }
+
   private async recordEvaluation(
     submissionId: string,
     actorId: string,
